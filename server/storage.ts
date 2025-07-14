@@ -388,7 +388,7 @@ export class DatabaseStorage implements IStorage {
       .from(projects)
       .where(
         or(
-          eq(projects.sourceId, userId),
+          eq(projects.stakeholderId, userId),
           eq(projects.directorId, userId),
           eq(projects.projectManagerId, userId)
         )
@@ -396,7 +396,7 @@ export class DatabaseStorage implements IStorage {
 
     const teamMembers = new Set();
     userProjects.forEach(project => {
-      if (project.sourceId) teamMembers.add(project.sourceId);
+      if (project.stakeholderId) teamMembers.add(project.stakeholderId);
       if (project.directorId) teamMembers.add(project.directorId);
       if (project.projectManagerId) teamMembers.add(project.projectManagerId);
     });
@@ -420,7 +420,7 @@ export class DatabaseStorage implements IStorage {
         .where(
           and(
             or(
-              eq(projects.sourceId, userId),
+              eq(projects.stakeholderId, userId),
               eq(projects.directorId, userId),
               eq(projects.projectManagerId, userId)
             ),
