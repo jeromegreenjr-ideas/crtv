@@ -92,12 +92,18 @@ export function ProjectCard({ project, onStatusChange }: ProjectCardProps) {
             <div className="flex items-center space-x-1 text-xs text-gray-500">
               <Users className="h-3 w-3" />
               <span>
-                {[project.sourceId, project.directorId, project.projectManagerId]
+                {[project.stakeholderId, project.directorId, project.projectManagerId]
                   .filter(Boolean).length} members
               </span>
             </div>
             
-            <Button variant="ghost" size="sm" className="text-xs text-primary hover:bg-primary/10">
+            <Button 
+              variant="ghost" 
+              size="sm" 
+              className="text-xs text-primary hover:bg-primary/10"
+              onClick={() => console.log('View project details:', project.id)}
+              disabled={!project.id}
+            >
               View Details
             </Button>
           </div>

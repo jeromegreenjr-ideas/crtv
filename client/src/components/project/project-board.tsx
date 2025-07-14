@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
 
 const columns = [
-  { id: "ideas", title: "Ideas", color: "bg-gray-50" },
-  { id: "planning", title: "Planning", color: "bg-yellow-50" },
+  { id: "submitted", title: "Submitted", color: "bg-gray-50" },
+  { id: "approved", title: "Approved", color: "bg-yellow-50" },
   { id: "in_progress", title: "In Progress", color: "bg-blue-50" },
   { id: "review", title: "Review", color: "bg-orange-50" },
   { id: "completed", title: "Completed", color: "bg-green-50" },
@@ -24,6 +24,9 @@ export function ProjectBoard() {
 
   const updateProjectMutation = useMutation({
     mutationFn: async ({ projectId, status }: { projectId: number; status: string }) => {
+      if (!projectId || isNaN(projectId)) {
+        throw new Error('Invalid project ID');
+      }
       await apiRequest("PATCH", `/api/projects/${projectId}`, { status });
     },
     onSuccess: () => {
@@ -43,6 +46,14 @@ export function ProjectBoard() {
   });
 
   const handleStatusChange = (projectId: number, newStatus: string) => {
+    if (!projectId || isNaN(projectId)) {
+      toast({
+        title: "Error",
+        description: "Invalid project ID",
+        variant: "destructive",
+      });
+      return;
+    }
     updateProjectMutation.mutate({ projectId, status: newStatus });
   };
 
