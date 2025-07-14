@@ -28,6 +28,9 @@ export const sessions = pgTable(
 // User roles enum
 export const userRoleEnum = pgEnum("user_role", ["source", "director", "project_manager", "producer"]);
 
+// Project type enum to distinguish ideas vs objectives
+export const projectTypeEnum = pgEnum("project_type", ["idea", "objective"]);
+
 // Project status enum
 export const projectStatusEnum = pgEnum("project_status", ["ideas", "planning", "in_progress", "review", "completed"]);
 
@@ -58,6 +61,7 @@ export const projects = pgTable("projects", {
   id: serial("id").primaryKey(),
   title: varchar("title", { length: 255 }).notNull(),
   description: text("description"),
+  type: projectTypeEnum("type").notNull(), // idea or objective
   status: projectStatusEnum("status").default("ideas"),
   priority: taskPriorityEnum("priority").default("medium"),
   sourceId: varchar("source_id").references(() => users.id),
@@ -70,6 +74,16 @@ export const projects = pgTable("projects", {
   goals: jsonb("goals"),
   tags: jsonb("tags"),
   progress: integer("progress").default(0),
+  // AI Assessment fields
+  qualityScore: integer("quality_score"),
+  feasibilityScore: integer("feasibility_score"),
+  innovationScore: integer("innovation_score"),
+  marketPotential: integer("market_potential"),
+  overallScore: integer("overall_score"),
+  aiAssessment: text("ai_assessment"),
+  recommendations: jsonb("recommendations"),
+  risks: jsonb("risks"),
+  nextSteps: jsonb("next_steps"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -240,6 +254,8 @@ export const insertProjectSchema = createInsertSchema(projects).omit({
   id: true,
   createdAt: true,
   updatedAt: true,
+}).extend({
+  type: z.enum(["idea", "objective"]),
 });
 
 export const insertTaskSchema = createInsertSchema(tasks).omit({

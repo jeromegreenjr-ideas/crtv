@@ -35,22 +35,34 @@ export async function assessIdeaQuality(
   ideaTitle: string,
   ideaDescription: string,
   targetAudience?: string,
-  budget?: string
+  budget?: string,
+  type: "idea" | "objective" = "idea",
+  expectedOutcome?: string
 ): Promise<IdeaAssessment> {
   try {
+    const isIdea = type === "idea";
+    const itemType = isIdea ? "idea" : "objective";
+    const itemTypeCapitalized = isIdea ? "Idea" : "Objective";
+    
     const prompt = `
-      You are an expert idea assessment consultant. Analyze the following idea and provide a comprehensive assessment.
+      You are an expert ${itemType} assessment consultant. Analyze the following ${itemType} and provide a comprehensive assessment.
 
-      Idea Title: ${ideaTitle}
+      ${itemTypeCapitalized} Title: ${ideaTitle}
       Description: ${ideaDescription}
-      ${targetAudience ? `Target Audience: ${targetAudience}` : ''}
+      ${targetAudience ? `${isIdea ? 'Target Audience' : 'Stakeholders'}: ${targetAudience}` : ''}
       ${budget ? `Budget: ${budget}` : ''}
+      ${expectedOutcome ? `${isIdea ? 'Expected Impact' : 'Success Criteria'}: ${expectedOutcome}` : ''}
 
-      Assess the idea on the following criteria (1-10 scale):
+      Assess the ${itemType} on the following criteria (1-10 scale):
       - Quality Score: Overall concept quality and clarity
-      - Feasibility Score: How realistic is implementation
-      - Innovation Score: Level of creativity and uniqueness
-      - Market Potential: Commercial viability and demand
+      - Feasibility Score: How realistic is implementation${isIdea ? '' : ' and achievement'}
+      - Innovation Score: Level of creativity and ${isIdea ? 'uniqueness' : 'strategic thinking'}
+      - Market Potential: ${isIdea ? 'Commercial viability and demand' : 'Strategic value and impact'}
+
+      ${isIdea ? 
+        'Focus on creativity, innovation, and market opportunity. Consider how this idea could be developed into a viable product or service.' :
+        'Focus on strategic alignment, measurable outcomes, and organizational impact. Consider how this objective aligns with business goals and can be achieved.'
+      }
 
       Provide your assessment in JSON format with the following structure:
       {

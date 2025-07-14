@@ -97,7 +97,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.user.claims.sub;
       const validatedData = insertProjectSchema.parse({
         ...req.body,
-        sourceId: userId
+        sourceId: userId,
+        type: req.body.type || "idea" // Default to idea if not specified
       });
       
       const project = await storage.createProject(validatedData);
@@ -403,13 +404,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // AI routes
   app.post('/api/ai/assess-idea', isAuthenticated, async (req, res) => {
     try {
-      const { title, description, targetAudience, budget } = req.body;
+      const { title, description, targetAudience, budget, type, expectedOutcome } = req.body;
       
       if (!title || !description) {
         return res.status(400).json({ message: "Title and description are required" });
       }
       
-      const assessment = await assessIdeaQuality(title, description, targetAudience, budget);
+      const assessment = await assessIdeaQuality(
+        title, 
+        description, 
+        targetAudience, 
+        budget, 
+        type || "idea",
+        expectedOutcome
+      );
       res.json(assessment);
     } catch (error) {
       console.error("Error assessing idea:", error);
