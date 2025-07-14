@@ -353,7 +353,7 @@ export class DatabaseStorage implements IStorage {
           ),
           or(
             eq(projects.status, "in_progress"),
-            eq(projects.status, "submitted"),
+            eq(projects.status, "approved"),
             eq(projects.status, "review")
           )
         )

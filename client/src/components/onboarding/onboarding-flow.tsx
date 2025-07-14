@@ -63,31 +63,8 @@ export function OnboardingFlow({ isOpen, onClose }: OnboardingFlowProps) {
   });
 
   const handleComplete = async () => {
-    // If user is a stakeholder and has submitted an idea/objective, create the project
-    if (formData.role === "stakeholder" && formData.submission) {
-      const submission = formData.submission;
-      const assessment = submission.assessment;
-      
-      await createProjectMutation.mutateAsync({
-        title: submission.title,
-        description: submission.description,
-        type: submission.type,
-        status: "ideas",
-        priority: assessment.overallScore >= 7 ? "high" : assessment.overallScore >= 5 ? "medium" : "low",
-        brief: assessment.feedback,
-        objectives: assessment.recommendations,
-        tags: submission.targetAudience ? [submission.targetAudience] : [],
-        qualityScore: assessment.qualityScore,
-        feasibilityScore: assessment.feasibilityScore,
-        innovationScore: assessment.innovationScore,
-        marketPotential: assessment.marketPotential,
-        overallScore: assessment.overallScore,
-        aiAssessment: assessment.feedback,
-        recommendations: assessment.recommendations,
-        risks: assessment.risks,
-        nextSteps: assessment.nextSteps,
-      });
-    }
+    // Stakeholder submission is now handled directly through the API during the submission step
+    // No need to create project here as it's automatically created by the stakeholder endpoint
 
     // Complete user onboarding
     updateUserMutation.mutate({
@@ -134,7 +111,7 @@ export function OnboardingFlow({ isOpen, onClose }: OnboardingFlowProps) {
             Great! You've selected <strong>{formData.role}</strong> as your role.
             {formData.role === "stakeholder" && formData.submission && (
               <>
-                {" "}Your {formData.submission.type} "<strong>{formData.submission.title}</strong>" has been submitted for review.
+                {" "}Your {formData.submission.type} "<strong>{formData.submission.title}</strong>" has been organized into project phases and submitted for review.
               </>
             )}
           </p>
