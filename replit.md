@@ -8,6 +8,16 @@ CRTV Studio is a collaborative project management application designed to stream
 
 Preferred communication style: Simple, everyday language.
 
+## Recent Changes
+
+**July 14, 2025**
+- Successfully implemented stakeholder-focused submission system
+- Fixed database schema issues (sourceId → stakeholderId)
+- Created AI-powered project phase categorization system
+- Added stakeholder-only access control for idea/objective submission
+- Fixed API integration issues and database column references
+- Database cleared for fresh onboarding testing
+
 ## System Architecture
 
 ### Frontend Architecture
