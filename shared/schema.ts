@@ -26,13 +26,16 @@ export const sessions = pgTable(
 );
 
 // User roles enum
-export const userRoleEnum = pgEnum("user_role", ["source", "director", "project_manager", "producer"]);
+export const userRoleEnum = pgEnum("user_role", ["stakeholder", "director", "project_manager", "producer"]);
 
 // Project type enum to distinguish ideas vs objectives
 export const projectTypeEnum = pgEnum("project_type", ["idea", "objective"]);
 
+// Project phase enum for organized breakdown
+export const projectPhaseEnum = pgEnum("project_phase", ["design", "development", "deployment"]);
+
 // Project status enum
-export const projectStatusEnum = pgEnum("project_status", ["ideas", "planning", "in_progress", "review", "completed"]);
+export const projectStatusEnum = pgEnum("project_status", ["submitted", "approved", "in_progress", "review", "completed"]);
 
 // Task priority enum
 export const taskPriorityEnum = pgEnum("task_priority", ["low", "medium", "high"]);
@@ -50,7 +53,7 @@ export const users = pgTable("users", {
   firstName: varchar("first_name"),
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
-  role: userRoleEnum("role").default("source"),
+  role: userRoleEnum("role").default("stakeholder"),
   onboardingCompleted: boolean("onboarding_completed").default(false),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -62,9 +65,10 @@ export const projects = pgTable("projects", {
   title: varchar("title", { length: 255 }).notNull(),
   description: text("description"),
   type: projectTypeEnum("type").notNull(), // idea or objective
-  status: projectStatusEnum("status").default("ideas"),
+  status: projectStatusEnum("status").default("submitted"),
+  phase: projectPhaseEnum("phase").default("design"),
   priority: taskPriorityEnum("priority").default("medium"),
-  sourceId: varchar("source_id").references(() => users.id),
+  stakeholderId: varchar("stakeholder_id").references(() => users.id),
   directorId: varchar("director_id").references(() => users.id),
   projectManagerId: varchar("project_manager_id").references(() => users.id),
   dueDate: timestamp("due_date"),
@@ -147,7 +151,7 @@ export const notifications = pgTable("notifications", {
 
 // Relations
 export const usersRelations = relations(users, ({ many }) => ({
-  sourceProjects: many(projects, { relationName: "sourceProjects" }),
+  stakeholderProjects: many(projects, { relationName: "stakeholderProjects" }),
   directorProjects: many(projects, { relationName: "directorProjects" }),
   managedProjects: many(projects, { relationName: "managedProjects" }),
   assignedTasks: many(tasks, { relationName: "assignedTasks" }),
@@ -158,10 +162,10 @@ export const usersRelations = relations(users, ({ many }) => ({
 }));
 
 export const projectsRelations = relations(projects, ({ one, many }) => ({
-  source: one(users, {
-    fields: [projects.sourceId],
+  stakeholder: one(users, {
+    fields: [projects.stakeholderId],
     references: [users.id],
-    relationName: "sourceProjects",
+    relationName: "stakeholderProjects",
   }),
   director: one(users, {
     fields: [projects.directorId],

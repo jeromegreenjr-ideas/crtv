@@ -97,7 +97,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.user.claims.sub;
       const validatedData = insertProjectSchema.parse({
         ...req.body,
-        sourceId: userId,
+        stakeholderId: userId,
         type: req.body.type || "idea" // Default to idea if not specified
       });
       
@@ -422,6 +422,70 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error assessing idea:", error);
       res.status(500).json({ message: "Failed to assess idea quality" });
+    }
+  });
+
+  // Stakeholder-specific submission endpoint with automatic project phase organization
+  app.post('/api/stakeholder/submit', isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.user?.claims?.sub;
+      const user = await storage.getUser(userId);
+      
+      // Ensure only stakeholders can submit ideas/objectives
+      if (!userId || user?.role !== 'stakeholder') {
+        return res.status(403).json({ message: "Only stakeholders can submit ideas and objectives" });
+      }
+      
+      const { title, description, type, assessment, targetAudience, budget, expectedOutcome } = req.body;
+      
+      if (!title || !description || !type) {
+        return res.status(400).json({ message: "Missing required fields" });
+      }
+      
+      // Create project with automatic phase categorization
+      const projectData = {
+        title,
+        description,
+        type,
+        stakeholderId: userId,
+        status: "submitted",
+        phase: assessment?.suggestedPhase || "design",
+        // Store assessment data as metadata
+        aiAssessment: assessment ? JSON.stringify(assessment) : null,
+        qualityScore: assessment?.overallScore || 5,
+        priority: assessment?.overallScore > 7 ? "high" : assessment?.overallScore > 5 ? "medium" : "low",
+        targetAudience,
+        budget,
+        expectedOutcome
+      };
+      
+      const project = await storage.createProject(projectData);
+      
+      // Create automatic tasks based on phase breakdown
+      if (assessment?.phaseBreakdown) {
+        const phaseTasks = assessment.phaseBreakdown[assessment.suggestedPhase] || [];
+        
+        for (const taskTitle of phaseTasks) {
+          await storage.createTask({
+            title: taskTitle,
+            description: `Generated task for ${assessment.suggestedPhase} phase`,
+            projectId: project.id,
+            status: "pending",
+            priority: "medium",
+            assignedBy: userId
+          });
+        }
+      }
+      
+      res.json({ 
+        project, 
+        message: "Successfully submitted and organized into project phases",
+        phase: assessment?.suggestedPhase || "design",
+        tasksCreated: assessment?.phaseBreakdown?.[assessment.suggestedPhase]?.length || 0
+      });
+    } catch (error) {
+      console.error("Error submitting stakeholder idea/objective:", error);
+      res.status(500).json({ message: "Failed to submit idea/objective" });
     }
   });
 

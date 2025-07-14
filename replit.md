@@ -39,19 +39,23 @@ Preferred communication style: Simple, everyday language.
 - **Authorization**: Protected routes and API endpoints
 
 ### Project Management
-- **Project Board**: Kanban-style board with status columns (ideas, planning, in_progress, review, completed)
+- **Project Board**: Kanban-style board with status columns (submitted, approved, in_progress, review, completed)
+- **Project Phases**: Automatic categorization into design, development, and deployment phases
 - **Task Management**: Hierarchical task system with assignments and priorities
+- **Automatic Task Generation**: AI-powered task creation based on project phases
 - **Comment System**: Threaded comments on projects and tasks
 - **Notification System**: Real-time notifications for project updates
 
 ### AI Integration
 - **OpenAI Integration**: GPT-4o model for idea assessment and project brief generation
 - **Idea Assessment**: Quality scoring with feasibility, innovation, and market potential metrics
+- **Project Phase Categorization**: Automatic classification into design, development, and deployment phases
+- **Task Generation**: AI-powered task breakdown based on project phases
 - **Project Brief Generation**: Automated creation of project documentation
 - **Task Suggestions**: AI-powered task recommendations
 
 ### Role-Based Workflow
-- **Source**: Submit and develop initial ideas
+- **Stakeholder**: Submit ideas and objectives for organized execution with automatic phase categorization
 - **Director**: Oversee creative direction and strategy
 - **Project Manager**: Coordinate projects and track progress
 - **Producer**: Execute tasks and deliver work
@@ -65,11 +69,13 @@ Preferred communication style: Simple, everyday language.
 4. Role-based permissions applied to UI and API access
 
 ### Project Lifecycle
-1. Ideas submitted through form with AI assessment
-2. Projects created and moved through status pipeline
-3. Tasks assigned to team members with priority levels
-4. Comments and notifications facilitate collaboration
-5. Progress tracked through dashboard analytics
+1. Stakeholders submit ideas/objectives through onboarding flow
+2. AI assessment automatically categorizes into project phases (design, development, deployment)
+3. System generates structured tasks based on phase breakdown
+4. Projects move through status pipeline (submitted, approved, in_progress, review, completed)
+5. Tasks assigned to team members with priority levels and checkpoints
+6. Comments and notifications facilitate collaboration
+7. Progress tracked through dashboard analytics
 
 ### API Request Flow
 1. Frontend makes authenticated requests to Express API

@@ -46,15 +46,34 @@ export function IdeaSubmissionStep({ onSubmissionComplete }: IdeaSubmissionStepP
   const handleAssess = async (data: SubmissionFormData) => {
     setIsAssessing(true);
     try {
-      const response = await apiRequest("POST", "/api/ai/assess-idea", {
+      // First get AI assessment
+      const assessmentResponse = await apiRequest("POST", "/api/ai/assess-idea", {
         ...data,
         type: selectedType,
       });
-      const result = await response.json();
-      setAssessment(result);
-      onSubmissionComplete({ ...data, type: selectedType, assessment: result });
+      const assessment = await assessmentResponse.json();
+      setAssessment(assessment);
+      
+      // Then submit to stakeholder endpoint for automatic organization
+      const submissionResponse = await apiRequest("POST", "/api/stakeholder/submit", {
+        ...data,
+        type: selectedType,
+        assessment,
+      });
+      const result = await submissionResponse.json();
+      
+      // Show success message with phase information
+      const message = `Your ${selectedType} has been organized into ${result.phase} phase with ${result.tasksCreated} tasks created.`;
+      
+      onSubmissionComplete({ 
+        ...data, 
+        type: selectedType, 
+        assessment, 
+        project: result.project,
+        message 
+      });
     } catch (error) {
-      console.error("Failed to assess submission:", error);
+      console.error("Failed to assess and submit:", error);
     } finally {
       setIsAssessing(false);
     }
@@ -77,7 +96,7 @@ export function IdeaSubmissionStep({ onSubmissionComplete }: IdeaSubmissionStepP
       <div className="text-center mb-6">
         <h2 className="text-xl font-semibold mb-2">Share Your Vision</h2>
         <p className="text-gray-600">
-          Help us understand what you want to bring to life. Choose whether you're submitting an idea or defining an objective.
+          Help us understand what you want to bring to life. The system will automatically organize your submission into structured project phases (design, development, deployment) with organized tasks and checkpoints.
         </p>
       </div>
 

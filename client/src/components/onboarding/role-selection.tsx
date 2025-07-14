@@ -9,9 +9,9 @@ interface RoleSelectionProps {
 
 const roles = [
   {
-    id: "source",
-    title: "Source",
-    description: "Submit and develop initial ideas",
+    id: "stakeholder",
+    title: "Stakeholder",
+    description: "Submit ideas and objectives for organized execution",
     icon: Lightbulb,
     color: "bg-blue-100 text-blue-600",
   },

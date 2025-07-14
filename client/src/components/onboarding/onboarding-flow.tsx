@@ -19,7 +19,7 @@ export function OnboardingFlow({ isOpen, onClose }: OnboardingFlowProps) {
   const queryClient = useQueryClient();
   const [currentStep, setCurrentStep] = useState(0);
   const [formData, setFormData] = useState({
-    role: user?.role || "source",
+    role: user?.role || "stakeholder",
     preferences: {},
     submission: null as any,
   });
@@ -63,8 +63,8 @@ export function OnboardingFlow({ isOpen, onClose }: OnboardingFlowProps) {
   });
 
   const handleComplete = async () => {
-    // If user is a source and has submitted an idea/objective, create the project
-    if (formData.role === "source" && formData.submission) {
+    // If user is a stakeholder and has submitted an idea/objective, create the project
+    if (formData.role === "stakeholder" && formData.submission) {
       const submission = formData.submission;
       const assessment = submission.assessment;
       
@@ -115,7 +115,7 @@ export function OnboardingFlow({ isOpen, onClose }: OnboardingFlowProps) {
       ),
       isValid: !!formData.role,
     },
-    ...(formData.role === "source" ? [
+    ...(formData.role === "stakeholder" ? [
       {
         title: "Share Your Vision",
         content: (
@@ -132,7 +132,7 @@ export function OnboardingFlow({ isOpen, onClose }: OnboardingFlowProps) {
         <div className="space-y-4">
           <p className="text-gray-600">
             Great! You've selected <strong>{formData.role}</strong> as your role.
-            {formData.role === "source" && formData.submission && (
+            {formData.role === "stakeholder" && formData.submission && (
               <>
                 {" "}Your {formData.submission.type} "<strong>{formData.submission.title}</strong>" has been submitted for review.
               </>
@@ -141,7 +141,7 @@ export function OnboardingFlow({ isOpen, onClose }: OnboardingFlowProps) {
           <div className="bg-blue-50 p-4 rounded-lg">
             <h4 className="font-medium text-blue-900 mb-2">What's next?</h4>
             <ul className="text-sm text-blue-800 space-y-1">
-              {formData.role === "source" ? (
+              {formData.role === "stakeholder" ? (
                 <>
                   <li>• Your submission will be reviewed by directors</li>
                   <li>• Track your project's progress on the dashboard</li>

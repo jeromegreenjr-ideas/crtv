@@ -104,7 +104,7 @@ export class DatabaseStorage implements IStorage {
         .where(
           and(
             or(
-              eq(projects.sourceId, userId),
+              eq(projects.stakeholderId, userId),
               eq(projects.directorId, userId),
               eq(projects.projectManagerId, userId)
             ),
@@ -119,7 +119,7 @@ export class DatabaseStorage implements IStorage {
         .from(projects)
         .where(
           or(
-            eq(projects.sourceId, userId),
+            eq(projects.stakeholderId, userId),
             eq(projects.directorId, userId),
             eq(projects.projectManagerId, userId)
           )
@@ -347,13 +347,13 @@ export class DatabaseStorage implements IStorage {
       .where(
         and(
           or(
-            eq(projects.sourceId, userId),
+            eq(projects.stakeholderId, userId),
             eq(projects.directorId, userId),
             eq(projects.projectManagerId, userId)
           ),
           or(
             eq(projects.status, "in_progress"),
-            eq(projects.status, "planning"),
+            eq(projects.status, "submitted"),
             eq(projects.status, "review")
           )
         )

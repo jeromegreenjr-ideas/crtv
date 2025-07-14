@@ -15,6 +15,14 @@ export interface IdeaAssessment {
   recommendations: string[];
   risks: string[];
   nextSteps: string[];
+  // Enhanced categorization for project phases
+  suggestedPhase: "design" | "development" | "deployment";
+  phaseBreakdown: {
+    design: string[];
+    development: string[];
+    deployment: string[];
+  };
+  checkpoints: string[];
 }
 
 export interface ProjectBrief {
@@ -74,8 +82,23 @@ export async function assessIdeaQuality(
         "feedback": "detailed feedback",
         "recommendations": ["rec1", "rec2", "rec3"],
         "risks": ["risk1", "risk2", "risk3"],
-        "nextSteps": ["step1", "step2", "step3"]
+        "nextSteps": ["step1", "step2", "step3"],
+        "suggestedPhase": "design|development|deployment",
+        "phaseBreakdown": {
+          "design": ["design task 1", "design task 2", "design task 3"],
+          "development": ["dev task 1", "dev task 2", "dev task 3"],
+          "deployment": ["deploy task 1", "deploy task 2", "deploy task 3"]
+        },
+        "checkpoints": ["checkpoint 1", "checkpoint 2", "checkpoint 3"]
       }
+
+      Rules for phase categorization:
+      - DESIGN: Strategic planning, conceptual work, research, wireframing, prototyping
+      - DEVELOPMENT: Implementation, coding, content creation, testing, refinement
+      - DEPLOYMENT: Launch preparation, marketing, distribution, scaling, maintenance
+
+      Choose the most appropriate starting phase based on the current state and requirements.
+      Break down the ${itemType} into specific tasks for each phase and define key checkpoints.
     `;
 
     const response = await openai.chat.completions.create({
@@ -106,7 +129,14 @@ export async function assessIdeaQuality(
       feedback: result.feedback || 'No feedback provided',
       recommendations: result.recommendations || [],
       risks: result.risks || [],
-      nextSteps: result.nextSteps || []
+      nextSteps: result.nextSteps || [],
+      suggestedPhase: result.suggestedPhase || 'design',
+      phaseBreakdown: result.phaseBreakdown || {
+        design: [],
+        development: [],
+        deployment: []
+      },
+      checkpoints: result.checkpoints || []
     };
   } catch (error) {
     console.error('Error assessing idea quality:', error);
