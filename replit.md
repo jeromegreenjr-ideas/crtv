@@ -1,0 +1,143 @@
+# CRTV Studio - Replit Development Guide
+
+## Overview
+
+CRTV Studio is a collaborative project management application designed to streamline idea development and transform concepts into reality. The application supports a role-based workflow system for Sources, Directors, Project Managers, and Producers, with AI-powered idea assessment and project management capabilities.
+
+## User Preferences
+
+Preferred communication style: Simple, everyday language.
+
+## System Architecture
+
+### Frontend Architecture
+- **Framework**: React with TypeScript
+- **Routing**: Wouter for client-side routing
+- **State Management**: TanStack Query for server state management
+- **Styling**: Tailwind CSS with shadcn/ui components
+- **Build Tool**: Vite for development and production builds
+
+### Backend Architecture
+- **Framework**: Express.js with TypeScript
+- **Database**: PostgreSQL with Drizzle ORM
+- **Authentication**: Replit Auth with OpenID Connect
+- **Session Management**: Express sessions with PostgreSQL store
+- **API Design**: RESTful APIs with role-based access control
+
+### Database Design
+- **ORM**: Drizzle ORM with PostgreSQL dialect
+- **Schema Location**: `shared/schema.ts` for type sharing between frontend and backend
+- **Migration Strategy**: Drizzle Kit for schema migrations
+- **Connection**: Neon serverless PostgreSQL connection
+
+## Key Components
+
+### Authentication System
+- **Provider**: Replit Auth using OpenID Connect
+- **Session Storage**: PostgreSQL-backed session store
+- **User Management**: Role-based user system with onboarding flow
+- **Authorization**: Protected routes and API endpoints
+
+### Project Management
+- **Project Board**: Kanban-style board with status columns (ideas, planning, in_progress, review, completed)
+- **Task Management**: Hierarchical task system with assignments and priorities
+- **Comment System**: Threaded comments on projects and tasks
+- **Notification System**: Real-time notifications for project updates
+
+### AI Integration
+- **OpenAI Integration**: GPT-4o model for idea assessment and project brief generation
+- **Idea Assessment**: Quality scoring with feasibility, innovation, and market potential metrics
+- **Project Brief Generation**: Automated creation of project documentation
+- **Task Suggestions**: AI-powered task recommendations
+
+### Role-Based Workflow
+- **Source**: Submit and develop initial ideas
+- **Director**: Oversee creative direction and strategy
+- **Project Manager**: Coordinate projects and track progress
+- **Producer**: Execute tasks and deliver work
+
+## Data Flow
+
+### User Authentication Flow
+1. User authenticates through Replit Auth
+2. User data is stored/retrieved from PostgreSQL
+3. Session is maintained in database-backed store
+4. Role-based permissions applied to UI and API access
+
+### Project Lifecycle
+1. Ideas submitted through form with AI assessment
+2. Projects created and moved through status pipeline
+3. Tasks assigned to team members with priority levels
+4. Comments and notifications facilitate collaboration
+5. Progress tracked through dashboard analytics
+
+### API Request Flow
+1. Frontend makes authenticated requests to Express API
+2. Middleware validates session and user permissions
+3. Drizzle ORM handles database operations
+4. Responses formatted and returned to client
+5. TanStack Query manages caching and state updates
+
+## External Dependencies
+
+### Core Dependencies
+- **@neondatabase/serverless**: PostgreSQL database connection
+- **drizzle-orm**: Database ORM and query builder
+- **express**: Web framework for API server
+- **@tanstack/react-query**: Server state management
+- **openai**: AI integration for idea assessment
+- **passport**: Authentication middleware
+
+### UI Dependencies
+- **@radix-ui/***: Headless UI components
+- **tailwindcss**: Utility-first CSS framework
+- **lucide-react**: Icon library
+- **react-hook-form**: Form management
+- **wouter**: Lightweight routing
+
+### Development Dependencies
+- **typescript**: Type checking
+- **vite**: Build tool and dev server
+- **tsx**: TypeScript execution
+- **esbuild**: Fast bundler for production
+
+## Deployment Strategy
+
+### Development Environment
+- **Dev Server**: Vite development server with HMR
+- **API Server**: Express server with hot reload via tsx
+- **Database**: Neon PostgreSQL with connection pooling
+- **Environment**: Replit-optimized development setup
+
+### Production Build
+- **Frontend**: Vite build with static asset optimization
+- **Backend**: esbuild compilation to single executable
+- **Database**: Production PostgreSQL with connection pooling
+- **Deployment**: Node.js server with static file serving
+
+### Environment Configuration
+- **DATABASE_URL**: PostgreSQL connection string
+- **SESSION_SECRET**: Session encryption key
+- **OPENAI_API_KEY**: OpenAI API authentication
+- **REPLIT_DOMAINS**: Authentication domain configuration
+- **ISSUER_URL**: OpenID Connect issuer endpoint
+
+### File Structure
+```
+/
+├── client/                 # Frontend React application
+│   ├── src/
+│   │   ├── components/     # Reusable UI components
+│   │   ├── hooks/          # Custom React hooks
+│   │   ├── lib/            # Utilities and configurations
+│   │   └── pages/          # Route components
+├── server/                 # Backend Express application
+│   ├── services/           # Business logic and AI integration
+│   ├── routes.ts           # API route definitions
+│   └── storage.ts          # Database operations
+├── shared/                 # Shared types and schemas
+│   └── schema.ts           # Database schema and types
+└── migrations/             # Database migration files
+```
+
+The application follows a monorepo structure with clear separation between frontend, backend, and shared code. The shared schema ensures type safety across the full stack while maintaining clean architectural boundaries.

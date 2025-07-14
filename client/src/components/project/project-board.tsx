@@ -1,0 +1,106 @@
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { ProjectCard } from "./project-card";
+import { Button } from "@/components/ui/button";
+import { Plus } from "lucide-react";
+
+const columns = [
+  { id: "ideas", title: "Ideas", color: "bg-gray-50" },
+  { id: "planning", title: "Planning", color: "bg-yellow-50" },
+  { id: "in_progress", title: "In Progress", color: "bg-blue-50" },
+  { id: "review", title: "Review", color: "bg-orange-50" },
+  { id: "completed", title: "Completed", color: "bg-green-50" },
+];
+
+export function ProjectBoard() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const { data: projects = [], isLoading } = useQuery({
+    queryKey: ["/api/projects"],
+  });
+
+  const updateProjectMutation = useMutation({
+    mutationFn: async ({ projectId, status }: { projectId: number; status: string }) => {
+      await apiRequest("PATCH", `/api/projects/${projectId}`, { status });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
+      toast({
+        title: "Success",
+        description: "Project status updated successfully",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Error",
+        description: "Failed to update project status",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const handleStatusChange = (projectId: number, newStatus: string) => {
+    updateProjectMutation.mutate({ projectId, status: newStatus });
+  };
+
+  const getProjectsByStatus = (status: string) => {
+    return projects.filter((project: any) => project.status === status);
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary mx-auto"></div>
+          <p className="text-sm text-gray-500 mt-2">Loading projects...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-6">
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-900">Project Board</h1>
+          <p className="text-gray-600">Manage projects through their lifecycle</p>
+        </div>
+        <Button className="bg-primary hover:bg-primary/90">
+          <Plus className="h-4 w-4 mr-2" />
+          Add Project
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+        {columns.map((column) => {
+          const columnProjects = getProjectsByStatus(column.id);
+          
+          return (
+            <div key={column.id} className={`${column.color} rounded-lg p-4`}>
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="font-medium text-gray-900 flex items-center">
+                  <div className="w-2 h-2 bg-gray-400 rounded-full mr-2"></div>
+                  {column.title}
+                </h3>
+                <span className="text-sm text-gray-500">{columnProjects.length}</span>
+              </div>
+              
+              <div className="space-y-3">
+                {columnProjects.map((project: any) => (
+                  <ProjectCard
+                    key={project.id}
+                    project={project}
+                    onStatusChange={handleStatusChange}
+                  />
+                ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

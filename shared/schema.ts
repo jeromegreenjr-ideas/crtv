@@ -1,0 +1,280 @@
+import {
+  pgTable,
+  text,
+  varchar,
+  timestamp,
+  jsonb,
+  index,
+  serial,
+  integer,
+  boolean,
+  pgEnum,
+} from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod";
+import { relations } from "drizzle-orm";
+
+// Session storage table (required for Replit Auth)
+export const sessions = pgTable(
+  "sessions",
+  {
+    sid: varchar("sid").primaryKey(),
+    sess: jsonb("sess").notNull(),
+    expire: timestamp("expire").notNull(),
+  },
+  (table) => [index("IDX_session_expire").on(table.expire)],
+);
+
+// User roles enum
+export const userRoleEnum = pgEnum("user_role", ["source", "director", "project_manager", "producer"]);
+
+// Project status enum
+export const projectStatusEnum = pgEnum("project_status", ["ideas", "planning", "in_progress", "review", "completed"]);
+
+// Task priority enum
+export const taskPriorityEnum = pgEnum("task_priority", ["low", "medium", "high"]);
+
+// Task status enum
+export const taskStatusEnum = pgEnum("task_status", ["pending", "in_progress", "completed", "blocked"]);
+
+// Onboarding phase enum
+export const onboardingPhaseEnum = pgEnum("onboarding_phase", ["phase_zero", "phase_one", "phase_two", "phase_three", "phase_four"]);
+
+// Users table (required for Replit Auth)
+export const users = pgTable("users", {
+  id: varchar("id").primaryKey().notNull(),
+  email: varchar("email").unique(),
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  profileImageUrl: varchar("profile_image_url"),
+  role: userRoleEnum("role").default("source"),
+  onboardingCompleted: boolean("onboarding_completed").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Projects table
+export const projects = pgTable("projects", {
+  id: serial("id").primaryKey(),
+  title: varchar("title", { length: 255 }).notNull(),
+  description: text("description"),
+  status: projectStatusEnum("status").default("ideas"),
+  priority: taskPriorityEnum("priority").default("medium"),
+  sourceId: varchar("source_id").references(() => users.id),
+  directorId: varchar("director_id").references(() => users.id),
+  projectManagerId: varchar("project_manager_id").references(() => users.id),
+  dueDate: timestamp("due_date"),
+  completedAt: timestamp("completed_at"),
+  brief: text("brief"),
+  objectives: jsonb("objectives"),
+  goals: jsonb("goals"),
+  tags: jsonb("tags"),
+  progress: integer("progress").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Tasks table
+export const tasks = pgTable("tasks", {
+  id: serial("id").primaryKey(),
+  projectId: integer("project_id").references(() => projects.id),
+  title: varchar("title", { length: 255 }).notNull(),
+  description: text("description"),
+  status: taskStatusEnum("status").default("pending"),
+  priority: taskPriorityEnum("priority").default("medium"),
+  assignedTo: varchar("assigned_to").references(() => users.id),
+  assignedBy: varchar("assigned_by").references(() => users.id),
+  dueDate: timestamp("due_date"),
+  completedAt: timestamp("completed_at"),
+  estimatedHours: integer("estimated_hours"),
+  actualHours: integer("actual_hours"),
+  dependencies: jsonb("dependencies"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Comments table
+export const comments = pgTable("comments", {
+  id: serial("id").primaryKey(),
+  projectId: integer("project_id").references(() => projects.id),
+  taskId: integer("task_id").references(() => tasks.id),
+  userId: varchar("user_id").references(() => users.id),
+  content: text("content").notNull(),
+  parentId: integer("parent_id"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Onboarding progress table
+export const onboardingProgress = pgTable("onboarding_progress", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id),
+  projectId: integer("project_id").references(() => projects.id),
+  phase: onboardingPhaseEnum("phase").notNull(),
+  status: varchar("status", { length: 50 }).default("pending"),
+  data: jsonb("data"),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Notifications table
+export const notifications = pgTable("notifications", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id),
+  title: varchar("title", { length: 255 }).notNull(),
+  content: text("content"),
+  type: varchar("type", { length: 50 }).notNull(),
+  isRead: boolean("is_read").default(false),
+  relatedProjectId: integer("related_project_id").references(() => projects.id),
+  relatedTaskId: integer("related_task_id").references(() => tasks.id),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Relations
+export const usersRelations = relations(users, ({ many }) => ({
+  sourceProjects: many(projects, { relationName: "sourceProjects" }),
+  directorProjects: many(projects, { relationName: "directorProjects" }),
+  managedProjects: many(projects, { relationName: "managedProjects" }),
+  assignedTasks: many(tasks, { relationName: "assignedTasks" }),
+  createdTasks: many(tasks, { relationName: "createdTasks" }),
+  comments: many(comments),
+  onboardingProgress: many(onboardingProgress),
+  notifications: many(notifications),
+}));
+
+export const projectsRelations = relations(projects, ({ one, many }) => ({
+  source: one(users, {
+    fields: [projects.sourceId],
+    references: [users.id],
+    relationName: "sourceProjects",
+  }),
+  director: one(users, {
+    fields: [projects.directorId],
+    references: [users.id],
+    relationName: "directorProjects",
+  }),
+  projectManager: one(users, {
+    fields: [projects.projectManagerId],
+    references: [users.id],
+    relationName: "managedProjects",
+  }),
+  tasks: many(tasks),
+  comments: many(comments),
+  onboardingProgress: many(onboardingProgress),
+  notifications: many(notifications),
+}));
+
+export const tasksRelations = relations(tasks, ({ one, many }) => ({
+  project: one(projects, {
+    fields: [tasks.projectId],
+    references: [projects.id],
+  }),
+  assignedTo: one(users, {
+    fields: [tasks.assignedTo],
+    references: [users.id],
+    relationName: "assignedTasks",
+  }),
+  assignedBy: one(users, {
+    fields: [tasks.assignedBy],
+    references: [users.id],
+    relationName: "createdTasks",
+  }),
+  comments: many(comments),
+  notifications: many(notifications),
+}));
+
+export const commentsRelations = relations(comments, ({ one, many }) => ({
+  project: one(projects, {
+    fields: [comments.projectId],
+    references: [projects.id],
+  }),
+  task: one(tasks, {
+    fields: [comments.taskId],
+    references: [tasks.id],
+  }),
+  user: one(users, {
+    fields: [comments.userId],
+    references: [users.id],
+  }),
+  parent: one(comments, {
+    fields: [comments.parentId],
+    references: [comments.id],
+  }),
+  replies: many(comments),
+}));
+
+export const onboardingProgressRelations = relations(onboardingProgress, ({ one }) => ({
+  user: one(users, {
+    fields: [onboardingProgress.userId],
+    references: [users.id],
+  }),
+  project: one(projects, {
+    fields: [onboardingProgress.projectId],
+    references: [projects.id],
+  }),
+}));
+
+export const notificationsRelations = relations(notifications, ({ one }) => ({
+  user: one(users, {
+    fields: [notifications.userId],
+    references: [users.id],
+  }),
+  project: one(projects, {
+    fields: [notifications.relatedProjectId],
+    references: [projects.id],
+  }),
+  task: one(tasks, {
+    fields: [notifications.relatedTaskId],
+    references: [tasks.id],
+  }),
+}));
+
+// Zod schemas
+export const insertUserSchema = createInsertSchema(users).omit({
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertProjectSchema = createInsertSchema(projects).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertTaskSchema = createInsertSchema(tasks).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertCommentSchema = createInsertSchema(comments).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertOnboardingProgressSchema = createInsertSchema(onboardingProgress).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertNotificationSchema = createInsertSchema(notifications).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Types
+export type UpsertUser = z.infer<typeof insertUserSchema>;
+export type User = typeof users.$inferSelect;
+export type InsertProject = z.infer<typeof insertProjectSchema>;
+export type Project = typeof projects.$inferSelect;
+export type InsertTask = z.infer<typeof insertTaskSchema>;
+export type Task = typeof tasks.$inferSelect;
+export type InsertComment = z.infer<typeof insertCommentSchema>;
+export type Comment = typeof comments.$inferSelect;
+export type InsertOnboardingProgress = z.infer<typeof insertOnboardingProgressSchema>;
+export type OnboardingProgress = typeof onboardingProgress.$inferSelect;
+export type InsertNotification = z.infer<typeof insertNotificationSchema>;
+export type Notification = typeof notifications.$inferSelect;

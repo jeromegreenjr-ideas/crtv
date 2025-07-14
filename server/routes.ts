@@ -1,0 +1,454 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { setupAuth, isAuthenticated } from "./replitAuth";
+import { 
+  insertProjectSchema, 
+  insertTaskSchema, 
+  insertCommentSchema, 
+  insertOnboardingProgressSchema,
+  insertNotificationSchema 
+} from "@shared/schema";
+import { assessIdeaQuality, generateProjectBrief, generateTaskSuggestions } from "./services/openai";
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Auth middleware
+  await setupAuth(app);
+
+  // Auth routes
+  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // User routes
+  app.get('/api/users/:id', isAuthenticated, async (req, res) => {
+    try {
+      const user = await storage.getUser(req.params.id);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  app.patch('/api/users/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      if (userId !== req.params.id) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      
+      const user = await storage.upsertUser({
+        id: userId,
+        ...req.body
+      });
+      res.json(user);
+    } catch (error) {
+      console.error("Error updating user:", error);
+      res.status(500).json({ message: "Failed to update user" });
+    }
+  });
+
+  // Project routes
+  app.get('/api/projects', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { status, search } = req.query;
+      
+      let projects;
+      if (search) {
+        projects = await storage.searchProjects(search as string, userId);
+      } else {
+        projects = await storage.getProjects(userId, status as string);
+      }
+      
+      res.json(projects);
+    } catch (error) {
+      console.error("Error fetching projects:", error);
+      res.status(500).json({ message: "Failed to fetch projects" });
+    }
+  });
+
+  app.get('/api/projects/:id', isAuthenticated, async (req, res) => {
+    try {
+      const project = await storage.getProject(parseInt(req.params.id));
+      if (!project) {
+        return res.status(404).json({ message: "Project not found" });
+      }
+      res.json(project);
+    } catch (error) {
+      console.error("Error fetching project:", error);
+      res.status(500).json({ message: "Failed to fetch project" });
+    }
+  });
+
+  app.post('/api/projects', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const validatedData = insertProjectSchema.parse({
+        ...req.body,
+        sourceId: userId
+      });
+      
+      const project = await storage.createProject(validatedData);
+      res.status(201).json(project);
+    } catch (error) {
+      console.error("Error creating project:", error);
+      res.status(500).json({ message: "Failed to create project" });
+    }
+  });
+
+  app.patch('/api/projects/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const projectId = parseInt(req.params.id);
+      
+      const existingProject = await storage.getProject(projectId);
+      if (!existingProject) {
+        return res.status(404).json({ message: "Project not found" });
+      }
+      
+      // Check if user has permission to update this project
+      const userCanEdit = existingProject.sourceId === userId || 
+                         existingProject.directorId === userId || 
+                         existingProject.projectManagerId === userId;
+      
+      if (!userCanEdit) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      
+      const project = await storage.updateProject(projectId, req.body);
+      res.json(project);
+    } catch (error) {
+      console.error("Error updating project:", error);
+      res.status(500).json({ message: "Failed to update project" });
+    }
+  });
+
+  app.delete('/api/projects/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const projectId = parseInt(req.params.id);
+      
+      const existingProject = await storage.getProject(projectId);
+      if (!existingProject) {
+        return res.status(404).json({ message: "Project not found" });
+      }
+      
+      // Only source or director can delete
+      if (existingProject.sourceId !== userId && existingProject.directorId !== userId) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      
+      await storage.deleteProject(projectId);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting project:", error);
+      res.status(500).json({ message: "Failed to delete project" });
+    }
+  });
+
+  // Task routes
+  app.get('/api/tasks', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { projectId, assignedTo, search } = req.query;
+      
+      let tasks;
+      if (search) {
+        tasks = await storage.searchTasks(search as string, userId);
+      } else {
+        tasks = await storage.getTasks(
+          projectId ? parseInt(projectId) : undefined,
+          assignedTo || userId
+        );
+      }
+      
+      res.json(tasks);
+    } catch (error) {
+      console.error("Error fetching tasks:", error);
+      res.status(500).json({ message: "Failed to fetch tasks" });
+    }
+  });
+
+  app.get('/api/tasks/:id', isAuthenticated, async (req, res) => {
+    try {
+      const task = await storage.getTask(parseInt(req.params.id));
+      if (!task) {
+        return res.status(404).json({ message: "Task not found" });
+      }
+      res.json(task);
+    } catch (error) {
+      console.error("Error fetching task:", error);
+      res.status(500).json({ message: "Failed to fetch task" });
+    }
+  });
+
+  app.post('/api/tasks', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const validatedData = insertTaskSchema.parse({
+        ...req.body,
+        assignedBy: userId
+      });
+      
+      const task = await storage.createTask(validatedData);
+      
+      // Create notification for assigned user
+      if (task.assignedTo && task.assignedTo !== userId) {
+        await storage.createNotification({
+          userId: task.assignedTo,
+          title: "New Task Assigned",
+          content: `You have been assigned a new task: ${task.title}`,
+          type: "task_assigned",
+          relatedTaskId: task.id
+        });
+      }
+      
+      res.status(201).json(task);
+    } catch (error) {
+      console.error("Error creating task:", error);
+      res.status(500).json({ message: "Failed to create task" });
+    }
+  });
+
+  app.patch('/api/tasks/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const taskId = parseInt(req.params.id);
+      
+      const existingTask = await storage.getTask(taskId);
+      if (!existingTask) {
+        return res.status(404).json({ message: "Task not found" });
+      }
+      
+      // Check if user has permission to update this task
+      const userCanEdit = existingTask.assignedTo === userId || 
+                         existingTask.assignedBy === userId;
+      
+      if (!userCanEdit) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      
+      const task = await storage.updateTask(taskId, req.body);
+      res.json(task);
+    } catch (error) {
+      console.error("Error updating task:", error);
+      res.status(500).json({ message: "Failed to update task" });
+    }
+  });
+
+  app.delete('/api/tasks/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const taskId = parseInt(req.params.id);
+      
+      const existingTask = await storage.getTask(taskId);
+      if (!existingTask) {
+        return res.status(404).json({ message: "Task not found" });
+      }
+      
+      // Only task creator can delete
+      if (existingTask.assignedBy !== userId) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      
+      await storage.deleteTask(taskId);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting task:", error);
+      res.status(500).json({ message: "Failed to delete task" });
+    }
+  });
+
+  // Comment routes
+  app.get('/api/comments', isAuthenticated, async (req, res) => {
+    try {
+      const { projectId, taskId } = req.query;
+      const comments = await storage.getComments(
+        projectId ? parseInt(projectId as string) : undefined,
+        taskId ? parseInt(taskId as string) : undefined
+      );
+      res.json(comments);
+    } catch (error) {
+      console.error("Error fetching comments:", error);
+      res.status(500).json({ message: "Failed to fetch comments" });
+    }
+  });
+
+  app.post('/api/comments', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const validatedData = insertCommentSchema.parse({
+        ...req.body,
+        userId
+      });
+      
+      const comment = await storage.createComment(validatedData);
+      res.status(201).json(comment);
+    } catch (error) {
+      console.error("Error creating comment:", error);
+      res.status(500).json({ message: "Failed to create comment" });
+    }
+  });
+
+  // Onboarding routes
+  app.get('/api/onboarding/:userId', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const targetUserId = req.params.userId;
+      
+      // Users can only view their own onboarding progress
+      if (userId !== targetUserId) {
+        return res.status(403).json({ message: "Forbidden" });
+      }
+      
+      const progress = await storage.getOnboardingProgress(targetUserId);
+      res.json(progress);
+    } catch (error) {
+      console.error("Error fetching onboarding progress:", error);
+      res.status(500).json({ message: "Failed to fetch onboarding progress" });
+    }
+  });
+
+  app.post('/api/onboarding', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const validatedData = insertOnboardingProgressSchema.parse({
+        ...req.body,
+        userId
+      });
+      
+      const progress = await storage.createOnboardingProgress(validatedData);
+      res.status(201).json(progress);
+    } catch (error) {
+      console.error("Error creating onboarding progress:", error);
+      res.status(500).json({ message: "Failed to create onboarding progress" });
+    }
+  });
+
+  app.patch('/api/onboarding/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const progressId = parseInt(req.params.id);
+      
+      const progress = await storage.updateOnboardingProgress(progressId, req.body);
+      res.json(progress);
+    } catch (error) {
+      console.error("Error updating onboarding progress:", error);
+      res.status(500).json({ message: "Failed to update onboarding progress" });
+    }
+  });
+
+  // Notification routes
+  app.get('/api/notifications', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { isRead } = req.query;
+      const notifications = await storage.getNotifications(
+        userId,
+        isRead !== undefined ? isRead === 'true' : undefined
+      );
+      res.json(notifications);
+    } catch (error) {
+      console.error("Error fetching notifications:", error);
+      res.status(500).json({ message: "Failed to fetch notifications" });
+    }
+  });
+
+  app.patch('/api/notifications/:id/read', isAuthenticated, async (req: any, res) => {
+    try {
+      const notificationId = parseInt(req.params.id);
+      await storage.markNotificationAsRead(notificationId);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error marking notification as read:", error);
+      res.status(500).json({ message: "Failed to mark notification as read" });
+    }
+  });
+
+  app.patch('/api/notifications/read-all', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      await storage.markAllNotificationsAsRead(userId);
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error marking all notifications as read:", error);
+      res.status(500).json({ message: "Failed to mark all notifications as read" });
+    }
+  });
+
+  // Dashboard routes
+  app.get('/api/dashboard/stats', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const stats = await storage.getUserStats(userId);
+      res.json(stats);
+    } catch (error) {
+      console.error("Error fetching dashboard stats:", error);
+      res.status(500).json({ message: "Failed to fetch dashboard stats" });
+    }
+  });
+
+  // AI routes
+  app.post('/api/ai/assess-idea', isAuthenticated, async (req, res) => {
+    try {
+      const { title, description, targetAudience, budget } = req.body;
+      
+      if (!title || !description) {
+        return res.status(400).json({ message: "Title and description are required" });
+      }
+      
+      const assessment = await assessIdeaQuality(title, description, targetAudience, budget);
+      res.json(assessment);
+    } catch (error) {
+      console.error("Error assessing idea:", error);
+      res.status(500).json({ message: "Failed to assess idea quality" });
+    }
+  });
+
+  app.post('/api/ai/generate-brief', isAuthenticated, async (req, res) => {
+    try {
+      const { title, description, objectives, targetAudience, budget, timeline } = req.body;
+      
+      if (!title || !description || !objectives) {
+        return res.status(400).json({ message: "Title, description, and objectives are required" });
+      }
+      
+      const brief = await generateProjectBrief(title, description, objectives, targetAudience, budget, timeline);
+      res.json(brief);
+    } catch (error) {
+      console.error("Error generating brief:", error);
+      res.status(500).json({ message: "Failed to generate project brief" });
+    }
+  });
+
+  app.post('/api/ai/suggest-tasks', isAuthenticated, async (req: any, res) => {
+    try {
+      const { projectTitle, projectDescription, phase, userRole } = req.body;
+      
+      if (!projectTitle || !projectDescription || !phase || !userRole) {
+        return res.status(400).json({ message: "All fields are required" });
+      }
+      
+      const tasks = await generateTaskSuggestions(projectTitle, projectDescription, phase, userRole);
+      res.json({ tasks });
+    } catch (error) {
+      console.error("Error generating task suggestions:", error);
+      res.status(500).json({ message: "Failed to generate task suggestions" });
+    }
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}
