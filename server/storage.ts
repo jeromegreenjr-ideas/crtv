@@ -5,6 +5,9 @@ import {
   comments,
   onboardingProgress,
   notifications,
+  projectStages,
+  enhancedTasks,
+  objectives,
   type User,
   type UpsertUser,
   type Project,
@@ -17,6 +20,12 @@ import {
   type InsertOnboardingProgress,
   type Notification,
   type InsertNotification,
+  type ProjectStage,
+  type InsertProjectStage,
+  type EnhancedTask,
+  type InsertEnhancedTask,
+  type Objective,
+  type InsertObjective,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, ilike } from "drizzle-orm";
@@ -69,6 +78,20 @@ export interface IStorage {
   // Search operations
   searchProjects(query: string, userId?: string): Promise<Project[]>;
   searchTasks(query: string, userId?: string): Promise<Task[]>;
+  
+  // Enhanced workflow operations
+  getProjectWithWorkflow(id: number): Promise<{
+    project: Project;
+    objectives: Objective[];
+    stages: ProjectStage[];
+    tasks: EnhancedTask[];
+  } | undefined>;
+  createProjectStage(stage: InsertProjectStage): Promise<ProjectStage>;
+  getProjectStages(projectId: number): Promise<ProjectStage[]>;
+  createEnhancedTask(task: InsertEnhancedTask): Promise<EnhancedTask>;
+  getEnhancedTasks(projectId: number, stageId?: number): Promise<EnhancedTask[]>;
+  createObjective(objective: InsertObjective): Promise<Objective>;
+  getObjectives(projectId: number): Promise<Objective[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -474,6 +497,66 @@ export class DatabaseStorage implements IStorage {
         )
       )
       .orderBy(desc(tasks.updatedAt));
+  }
+
+  // Enhanced workflow operations
+  async getProjectWithWorkflow(id: number): Promise<{
+    project: Project;
+    objectives: Objective[];
+    stages: ProjectStage[];
+    tasks: EnhancedTask[];
+  } | undefined> {
+    const project = await this.getProject(id);
+    if (!project) return undefined;
+
+    const [objectives_data, stages_data, tasks_data] = await Promise.all([
+      this.getObjectives(id),
+      this.getProjectStages(id),
+      this.getEnhancedTasks(id)
+    ]);
+
+    return {
+      project,
+      objectives: objectives_data,
+      stages: stages_data,
+      tasks: tasks_data
+    };
+  }
+
+  async createProjectStage(stage: InsertProjectStage): Promise<ProjectStage> {
+    const [newStage] = await db.insert(projectStages).values(stage).returning();
+    return newStage;
+  }
+
+  async getProjectStages(projectId: number): Promise<ProjectStage[]> {
+    return await db.select().from(projectStages)
+      .where(eq(projectStages.projectId, projectId))
+      .orderBy(projectStages.order);
+  }
+
+  async createEnhancedTask(task: InsertEnhancedTask): Promise<EnhancedTask> {
+    const [newTask] = await db.insert(enhancedTasks).values(task).returning();
+    return newTask;
+  }
+
+  async getEnhancedTasks(projectId: number, stageId?: number): Promise<EnhancedTask[]> {
+    if (stageId) {
+      return await db.select().from(enhancedTasks)
+        .where(and(eq(enhancedTasks.projectId, projectId), eq(enhancedTasks.stageId, stageId)));
+    }
+    return await db.select().from(enhancedTasks)
+      .where(eq(enhancedTasks.projectId, projectId));
+  }
+
+  async createObjective(objective: InsertObjective): Promise<Objective> {
+    const [newObjective] = await db.insert(objectives).values(objective).returning();
+    return newObjective;
+  }
+
+  async getObjectives(projectId: number): Promise<Objective[]> {
+    return await db.select().from(objectives)
+      .where(eq(objectives.projectId, projectId))
+      .orderBy(objectives.order);
   }
 }
 

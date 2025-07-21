@@ -31,7 +31,24 @@ export const userRoleEnum = pgEnum("user_role", ["stakeholder", "director", "pro
 // Project type enum to distinguish ideas vs objectives
 export const projectTypeEnum = pgEnum("project_type", ["idea", "objective"]);
 
-// Project phase enum for organized breakdown
+// Project stage enum (following CRTV workflow structure)
+export const projectStageEnum = pgEnum("project_stage", [
+  "idea_inception", 
+  "product_brand_design", 
+  "campaign_development", 
+  "campaign_production", 
+  "launch_market_penetration"
+]);
+
+// Producer category enum for task assignment
+export const producerCategoryEnum = pgEnum("producer_category", [
+  "designer", 
+  "marketer", 
+  "developer", 
+  "creator"
+]);
+
+// Project phase enum for organized breakdown (legacy - will migrate to stages)
 export const projectPhaseEnum = pgEnum("project_phase", ["design", "development", "deployment"]);
 
 // Project status enum
@@ -54,6 +71,10 @@ export const users = pgTable("users", {
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
   role: userRoleEnum("role").default("stakeholder"),
+  producerCategory: producerCategoryEnum("producer_category"),
+  skillTags: jsonb("skill_tags"), // Array of skills for task matching
+  availability: boolean("availability").default(true),
+  performanceRating: integer("performance_rating").default(5), // 1-10 scale
   onboardingCompleted: boolean("onboarding_completed").default(false),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
@@ -132,6 +153,61 @@ export const onboardingProgress = pgTable("onboarding_progress", {
   status: varchar("status", { length: 50 }).default("pending"),
   data: jsonb("data"),
   completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Project Stages table (implementing CRTV workflow structure)
+export const projectStages = pgTable("project_stages", {
+  id: serial("id").primaryKey(),
+  projectId: integer("project_id").references(() => projects.id),
+  stage: projectStageEnum("stage").notNull(),
+  title: varchar("title", { length: 255 }).notNull(),
+  description: text("description"),
+  status: taskStatusEnum("status").default("pending"),
+  order: integer("order").notNull(), // 1-5 for the 5 stages
+  startDate: timestamp("start_date"),
+  endDate: timestamp("end_date"),
+  completedAt: timestamp("completed_at"),
+  deliverables: jsonb("deliverables"), // Expected outcomes
+  kpis: jsonb("kpis"), // Key performance indicators
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Enhanced Tasks table (now linked to stages)
+export const enhancedTasks = pgTable("enhanced_tasks", {
+  id: serial("id").primaryKey(),
+  projectId: integer("project_id").references(() => projects.id),
+  stageId: integer("stage_id").references(() => projectStages.id),
+  title: varchar("title", { length: 255 }).notNull(),
+  description: text("description"),
+  status: taskStatusEnum("status").default("pending"),
+  priority: taskPriorityEnum("priority").default("medium"),
+  skillsRequired: jsonb("skills_required"), // Array of required skills
+  producerCategory: producerCategoryEnum("producer_category"), // Target producer type
+  assignedTo: varchar("assigned_to").references(() => users.id),
+  assignedBy: varchar("assigned_by").references(() => users.id),
+  deliverable: text("deliverable"), // What needs to be delivered
+  dueDate: timestamp("due_date"),
+  completedAt: timestamp("completed_at"),
+  estimatedHours: integer("estimated_hours"),
+  actualHours: integer("actual_hours"),
+  dependencies: jsonb("dependencies"), // Array of task IDs this depends on
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Objectives table (implementing Ideas → Objectives → Projects flow)
+export const objectives = pgTable("objectives", {
+  id: serial("id").primaryKey(),
+  projectId: integer("project_id").references(() => projects.id),
+  title: varchar("title", { length: 255 }).notNull(),
+  description: text("description"),
+  kpis: jsonb("kpis"), // Key performance indicators
+  targetDate: timestamp("target_date"),
+  status: taskStatusEnum("status").default("pending"),
+  order: integer("order"), // Order within project
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -248,6 +324,41 @@ export const notificationsRelations = relations(notifications, ({ one }) => ({
   }),
 }));
 
+// Add relations for new tables
+export const projectStagesRelations = relations(projectStages, ({ one, many }) => ({
+  project: one(projects, {
+    fields: [projectStages.projectId],
+    references: [projects.id],
+  }),
+  tasks: many(enhancedTasks),
+}));
+
+export const enhancedTasksRelations = relations(enhancedTasks, ({ one }) => ({
+  project: one(projects, {
+    fields: [enhancedTasks.projectId],
+    references: [projects.id],
+  }),
+  stage: one(projectStages, {
+    fields: [enhancedTasks.stageId],
+    references: [projectStages.id],
+  }),
+  assignedTo: one(users, {
+    fields: [enhancedTasks.assignedTo],
+    references: [users.id],
+  }),
+  assignedBy: one(users, {
+    fields: [enhancedTasks.assignedBy],
+    references: [users.id],
+  }),
+}));
+
+export const objectivesRelations = relations(objectives, ({ one }) => ({
+  project: one(projects, {
+    fields: [objectives.projectId],
+    references: [projects.id],
+  }),
+}));
+
 // Zod schemas
 export const insertUserSchema = createInsertSchema(users).omit({
   createdAt: true,
@@ -298,3 +409,30 @@ export type InsertOnboardingProgress = z.infer<typeof insertOnboardingProgressSc
 export type OnboardingProgress = typeof onboardingProgress.$inferSelect;
 export type InsertNotification = z.infer<typeof insertNotificationSchema>;
 export type Notification = typeof notifications.$inferSelect;
+
+// Enhanced schemas for new tables
+export const insertProjectStageSchema = createInsertSchema(projectStages).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertEnhancedTaskSchema = createInsertSchema(enhancedTasks).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertObjectiveSchema = createInsertSchema(objectives).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Enhanced types
+export type InsertProjectStage = z.infer<typeof insertProjectStageSchema>;
+export type ProjectStage = typeof projectStages.$inferSelect;
+export type InsertEnhancedTask = z.infer<typeof insertEnhancedTaskSchema>;
+export type EnhancedTask = typeof enhancedTasks.$inferSelect;
+export type InsertObjective = z.infer<typeof insertObjectiveSchema>;
+export type Objective = typeof objectives.$inferSelect;

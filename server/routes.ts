@@ -10,6 +10,7 @@ import {
   insertNotificationSchema 
 } from "@shared/schema";
 import { assessIdeaQuality, generateProjectBrief, generateTaskSuggestions } from "./services/openai";
+import { createProjectWithWorkflow } from "./services/projectCreation";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -92,6 +93,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Enhanced workflow route to get complete project with stages and tasks
+  app.get('/api/projects/:id/workflow', isAuthenticated, async (req, res) => {
+    try {
+      const projectWorkflow = await storage.getProjectWithWorkflow(parseInt(req.params.id));
+      if (!projectWorkflow) {
+        return res.status(404).json({ message: "Project not found" });
+      }
+      res.json(projectWorkflow);
+    } catch (error) {
+      console.error("Error fetching project workflow:", error);
+      res.status(500).json({ message: "Failed to fetch project workflow" });
+    }
+  });
+
   app.post('/api/projects', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
@@ -101,8 +116,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         type: req.body.type || "idea" // Default to idea if not specified
       });
       
-      const project = await storage.createProject(validatedData);
-      res.status(201).json(project);
+      // Use the comprehensive workflow creation service
+      const projectWithWorkflow = await createProjectWithWorkflow(validatedData);
+      res.status(201).json(projectWithWorkflow);
     } catch (error) {
       console.error("Error creating project:", error);
       res.status(500).json({ message: "Failed to create project" });
@@ -120,7 +136,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Check if user has permission to update this project
-      const userCanEdit = existingProject.sourceId === userId || 
+      const userCanEdit = existingProject.stakeholderId === userId || 
                          existingProject.directorId === userId || 
                          existingProject.projectManagerId === userId;
       
@@ -146,8 +162,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Project not found" });
       }
       
-      // Only source or director can delete
-      if (existingProject.sourceId !== userId && existingProject.directorId !== userId) {
+      // Only stakeholder or director can delete
+      if (existingProject.stakeholderId !== userId && existingProject.directorId !== userId) {
         return res.status(403).json({ message: "Forbidden" });
       }
       
@@ -518,6 +534,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error generating task suggestions:", error);
       res.status(500).json({ message: "Failed to generate task suggestions" });
+    }
+  });
+
+  // Enhanced task routes for comprehensive workflow
+  app.get('/api/projects/:id/stages', isAuthenticated, async (req, res) => {
+    try {
+      const stages = await storage.getProjectStages(parseInt(req.params.id));
+      res.json(stages);
+    } catch (error) {
+      console.error("Error fetching project stages:", error);
+      res.status(500).json({ message: "Failed to fetch project stages" });
+    }
+  });
+
+  app.get('/api/projects/:id/objectives', isAuthenticated, async (req, res) => {
+    try {
+      const objectives = await storage.getObjectives(parseInt(req.params.id));
+      res.json(objectives);
+    } catch (error) {
+      console.error("Error fetching project objectives:", error);
+      res.status(500).json({ message: "Failed to fetch project objectives" });
+    }
+  });
+
+  app.get('/api/projects/:id/enhanced-tasks', isAuthenticated, async (req, res) => {
+    try {
+      const { stageId } = req.query;
+      const tasks = await storage.getEnhancedTasks(
+        parseInt(req.params.id),
+        stageId ? parseInt(stageId as string) : undefined
+      );
+      res.json(tasks);
+    } catch (error) {
+      console.error("Error fetching enhanced tasks:", error);
+      res.status(500).json({ message: "Failed to fetch enhanced tasks" });
     }
   });
 

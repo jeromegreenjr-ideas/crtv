@@ -1,0 +1,117 @@
+Core Workflow Structure
+This workflow structure serves as the foundational logic behind CRTV’s development:
+
+① Idea Intake & Quality Rating
+Idea submission by Sources/Stakeholders.
+
+AI-assisted preliminary rating of idea quality (completed by existing agent functionality).
+
+Stakeholder reviews the AI-generated idea rating to confirm or adjust accuracy.
+
+② Idea or Objective Selection
+Once ideas are rated and validated, stakeholders have two options:
+
+Option A: Idea-Based Project Initiation
+
+The stakeholder selects an idea to move directly into structured project development.
+
+The idea is segmented into clearly defined objectives for the next step.
+
+Option B: Objective-Based Project Initiation
+
+The stakeholder directly sets clear business objectives without pre-existing full idea context.
+
+Objectives serve as primary drivers to generate a structured project outline.
+
+③ Objectives Development
+Objectives clarify intended outcomes, milestones, or measurable goals for an idea/project.
+
+Objectives are organized into distinct and actionable steps.
+
+The system ensures clear traceability from objectives back to original idea quality and intent.
+
+④ Project Structuring
+Projects serve as containers for organizing and tracking related tasks that fulfill outlined objectives:
+
+Projects align under one or more overarching objectives.
+
+Each project follows clearly defined phases from Idea Inception → Market Penetration.
+
+Project progress is visually tracked with completion checkpoints.
+
+⑤ Stage-Based Task Organization
+Projects are then divided into clearly defined stages (aligned with previous outline):
+
+Stage	Purpose
+Idea Inception	Validation and strategic alignment of the idea
+Product & Brand Design	Brand and user experience definition
+Campaign Development	Development of execution plans & strategies
+Campaign Production	Asset creation and campaign preparation
+Launch & Market Penetration	Deployment, monitoring, and market growth
+
+Tasks within these stages are defined clearly with specific deliverables.
+
+⑥ Task Creation & Assignment
+Tasks are granular actions assigned to producers based on skills, traits, and category specialization (e.g., Design, Marketing, Web Development, Production).
+
+Each task includes:
+
+Clear description
+
+Assigned deliverable
+
+Deadline & dependencies
+
+Skill requirements
+
+Producers pick or receive tasks matched automatically based on their skill profiles, availability, and past performance.
+
+Database Organization & Structure (Technical Recommendation)
+CRTV should implement a relational database (SQL or NoSQL as appropriate) that connects:
+
+Ideas → Objectives → Projects → Stages → Tasks
+
+Each entity maintains clearly defined relationships:
+
+Database Entity	Attributes Included	Relationship
+Idea	ID, Source, Description, Quality Score, Submission Date	Parent of Objectives
+Objective	ID, Idea ID, Objective Description, KPIs, Due Date	Child of Idea, Parent of Projects
+Project	ID, Objective ID, Project Name, Category, Start/End Dates	Child of Objectives, Parent of Stages & Tasks
+Stage	ID, Project ID, Stage Name, Status	Child of Project, Parent of Tasks
+Task	ID, Stage ID, Task Description, Deliverable, Skill Required, Assignee, Status, Deadline	Child of Stage
+
+Database tables are optimized for quick query access and robust tracking of project/task status.
+
+User Role & Task Delegation Logic
+Tasks are categorized and delegated dynamically:
+
+Producer Category	Typical Tasks Assigned
+Designers	Branding, UX/UI Design, Graphic Assets
+Marketers	Campaign Ideation, Strategic Planning, Messaging
+Developers	Website Development, Digital Integration, SEO
+Producers/Creators	Media Production, Video & Photo Creation
+
+Task assignment is based on real-time user profiles, availability, expertise rating, and previous performance metrics.
+
+Application Development Milestones (Next Steps for Agent):
+Step 1: Establish Database Schema
+
+Set up a structured, scalable database as outlined above.
+
+Step 2: Implement Project & Objective Selection Logic
+
+Allow stakeholders to initiate projects based either on ideas or on business objectives.
+
+Design UI for clearly selecting and outlining these paths.
+
+Step 3: Define Stages & Task Management Interface
+
+Create interfaces for users (Directors/Project Managers) to structure projects through clear stages and assign tasks accordingly.
+
+Step 4: Implement Dynamic Task Delegation & Matching System
+
+Build algorithms to automatically match tasks with suitable producers.
+
+Step 5: Develop Tracking & Visualization Dashboards
+
+Ensure transparent tracking of idea rating, objective completion, project stages, and task progress.
