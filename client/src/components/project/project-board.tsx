@@ -5,6 +5,7 @@ import { useToast } from "@/hooks/use-toast";
 import { ProjectCard } from "./project-card";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
+import type { Project } from "@shared/schema";
 
 const columns = [
   { id: "submitted", title: "Submitted", color: "bg-gray-50" },
@@ -18,7 +19,7 @@ export function ProjectBoard() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const { data: projects = [], isLoading } = useQuery({
+  const { data: projects = [], isLoading } = useQuery<Project[]>({
     queryKey: ["/api/projects"],
   });
 
@@ -58,7 +59,7 @@ export function ProjectBoard() {
   };
 
   const getProjectsByStatus = (status: string) => {
-    return projects.filter((project: any) => project.status === status);
+    return projects.filter((project: Project) => project.status === status);
   };
 
   if (isLoading) {
@@ -100,7 +101,7 @@ export function ProjectBoard() {
               </div>
               
               <div className="space-y-3">
-                {columnProjects.map((project: any) => (
+                {columnProjects.map((project: Project) => (
                   <ProjectCard
                     key={project.id}
                     project={project}

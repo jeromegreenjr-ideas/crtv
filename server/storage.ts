@@ -37,7 +37,7 @@ export interface IStorage {
   upsertUser(user: UpsertUser): Promise<User>;
   
   // Project operations
-  getProjects(userId?: string, status?: string): Promise<Project[]>;
+  getProjects(userId?: string, status?: string): Promise<any[]>;
   getProject(id: number): Promise<Project | undefined>;
   createProject(project: InsertProject): Promise<Project>;
   updateProject(id: number, project: Partial<InsertProject>): Promise<Project>;
@@ -116,14 +116,12 @@ export class DatabaseStorage implements IStorage {
     return user;
   }
 
-  // Project operations
-  async getProjects(userId?: string, status?: string): Promise<Project[]> {
-    let query = db.select().from(projects);
+  // Project operations with user details fetched separately
+  async getProjects(userId?: string, status?: string): Promise<any[]> {
+    let projectsQuery = db.select().from(projects);
     
     if (userId && status) {
-      const results = await db
-        .select()
-        .from(projects)
+      projectsQuery = projectsQuery
         .where(
           and(
             or(
@@ -135,11 +133,8 @@ export class DatabaseStorage implements IStorage {
           )
         )
         .orderBy(desc(projects.updatedAt));
-      return results;
     } else if (userId) {
-      const results = await db
-        .select()
-        .from(projects)
+      projectsQuery = projectsQuery
         .where(
           or(
             eq(projects.stakeholderId, userId),
@@ -148,17 +143,53 @@ export class DatabaseStorage implements IStorage {
           )
         )
         .orderBy(desc(projects.updatedAt));
-      return results;
     } else if (status) {
-      const results = await db
-        .select()
-        .from(projects)
+      projectsQuery = projectsQuery
         .where(eq(projects.status, status as any))
         .orderBy(desc(projects.updatedAt));
-      return results;
+    } else {
+      projectsQuery = projectsQuery.orderBy(desc(projects.updatedAt));
     }
     
-    return await db.select().from(projects).orderBy(desc(projects.updatedAt));
+    const projectsResult = await projectsQuery;
+    
+    // Fetch user details for each project
+    const enhancedProjects = await Promise.all(
+      projectsResult.map(async (project) => {
+        const [stakeholder, director, projectManager] = await Promise.all([
+          project.stakeholderId ? this.getUser(project.stakeholderId) : null,
+          project.directorId ? this.getUser(project.directorId) : null,
+          project.projectManagerId ? this.getUser(project.projectManagerId) : null,
+        ]);
+
+        return {
+          ...project,
+          stakeholder: stakeholder ? {
+            id: stakeholder.id,
+            firstName: stakeholder.firstName,
+            lastName: stakeholder.lastName,
+            profileImageUrl: stakeholder.profileImageUrl,
+            role: stakeholder.role,
+          } : null,
+          director: director ? {
+            id: director.id,
+            firstName: director.firstName,
+            lastName: director.lastName,
+            profileImageUrl: director.profileImageUrl,
+            role: director.role,
+          } : null,
+          projectManager: projectManager ? {
+            id: projectManager.id,
+            firstName: projectManager.firstName,
+            lastName: projectManager.lastName,
+            profileImageUrl: projectManager.profileImageUrl,
+            role: projectManager.role,
+          } : null,
+        };
+      })
+    );
+    
+    return enhancedProjects;
   }
 
   async getProject(id: number): Promise<Project | undefined> {

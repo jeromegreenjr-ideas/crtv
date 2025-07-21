@@ -1,50 +1,60 @@
-"use client"
+import { forwardRef } from "react";
+import { cn } from "@/lib/utils";
 
-import * as React from "react"
-import * as AvatarPrimitive from "@radix-ui/react-avatar"
+interface AvatarProps {
+  src?: string;
+  alt?: string;
+  fallback?: string;
+  size?: "sm" | "md" | "lg";
+  className?: string;
+}
 
-import { cn } from "@/lib/utils"
+const Avatar = forwardRef<HTMLDivElement, AvatarProps>(
+  ({ src, alt, fallback, size = "md", className }, ref) => {
+    const sizeClasses = {
+      sm: "h-6 w-6 text-xs",
+      md: "h-8 w-8 text-sm",
+      lg: "h-10 w-10 text-base",
+    };
 
-const Avatar = React.forwardRef<
-  React.ElementRef<typeof AvatarPrimitive.Root>,
-  React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Root>
->(({ className, ...props }, ref) => (
-  <AvatarPrimitive.Root
-    ref={ref}
-    className={cn(
-      "relative flex h-10 w-10 shrink-0 overflow-hidden rounded-full",
-      className
-    )}
-    {...props}
-  />
-))
-Avatar.displayName = AvatarPrimitive.Root.displayName
+    const getInitials = (name?: string) => {
+      if (!name) return "?";
+      return name
+        .split(" ")
+        .map((n) => n[0])
+        .join("")
+        .toUpperCase()
+        .slice(0, 2);
+    };
 
-const AvatarImage = React.forwardRef<
-  React.ElementRef<typeof AvatarPrimitive.Image>,
-  React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Image>
->(({ className, ...props }, ref) => (
-  <AvatarPrimitive.Image
-    ref={ref}
-    className={cn("aspect-square h-full w-full", className)}
-    {...props}
-  />
-))
-AvatarImage.displayName = AvatarPrimitive.Image.displayName
+    return (
+      <div
+        ref={ref}
+        className={cn(
+          "relative flex shrink-0 overflow-hidden rounded-full bg-gray-100 border border-gray-200",
+          sizeClasses[size],
+          className
+        )}
+      >
+        {src ? (
+          <img
+            src={src}
+            alt={alt || "Avatar"}
+            className="aspect-square h-full w-full object-cover"
+            onError={(e) => {
+              e.currentTarget.style.display = "none";
+            }}
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-blue-500 to-purple-600 text-white font-medium">
+            {getInitials(fallback)}
+          </div>
+        )}
+      </div>
+    );
+  }
+);
 
-const AvatarFallback = React.forwardRef<
-  React.ElementRef<typeof AvatarPrimitive.Fallback>,
-  React.ComponentPropsWithoutRef<typeof AvatarPrimitive.Fallback>
->(({ className, ...props }, ref) => (
-  <AvatarPrimitive.Fallback
-    ref={ref}
-    className={cn(
-      "flex h-full w-full items-center justify-center rounded-full bg-muted",
-      className
-    )}
-    {...props}
-  />
-))
-AvatarFallback.displayName = AvatarPrimitive.Fallback.displayName
+Avatar.displayName = "Avatar";
 
-export { Avatar, AvatarImage, AvatarFallback }
+export { Avatar };
