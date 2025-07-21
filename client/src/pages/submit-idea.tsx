@@ -11,90 +11,74 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Lightbulb, Zap, AlertCircle, CheckCircle } from "lucide-react";
+import { Lightbulb, Target, Zap, AlertCircle, CheckCircle } from "lucide-react";
 
-const ideaSchema = z.object({
+const submissionSchema = z.object({
+  type: z.enum(["idea", "objective"]),
   title: z.string().min(3, "Title must be at least 3 characters"),
   description: z.string().min(10, "Description must be at least 10 characters"),
   targetAudience: z.string().optional(),
   budget: z.string().optional(),
+  expectedOutcome: z.string().optional(),
 });
 
-type IdeaFormData = z.infer<typeof ideaSchema>;
+type SubmissionFormData = z.infer<typeof submissionSchema>;
 
 export default function SubmitIdea() {
+  const [selectedType, setSelectedType] = useState<"idea" | "objective">("idea");
   const [assessment, setAssessment] = useState<any>(null);
   const [isAssessing, setIsAssessing] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const form = useForm<IdeaFormData>({
-    resolver: zodResolver(ideaSchema),
+  const form = useForm<SubmissionFormData>({
+    resolver: zodResolver(submissionSchema),
     defaultValues: {
+      type: "idea",
       title: "",
       description: "",
       targetAudience: "",
       budget: "",
+      expectedOutcome: "",
     },
   });
 
-  const assessIdeaMutation = useMutation({
-    mutationFn: async (data: IdeaFormData) => {
-      const response = await apiRequest("POST", "/api/ai/assess-idea", data);
-      return response.json();
-    },
-    onSuccess: (data) => {
-      setAssessment(data);
-    },
-    onError: (error) => {
-      toast({
-        title: "Error",
-        description: "Failed to assess idea. Please try again.",
-        variant: "destructive",
+  const handleSubmit = async (data: SubmissionFormData) => {
+    setIsAssessing(true);
+    try {
+      // First get AI assessment
+      const assessmentResponse = await apiRequest("POST", "/api/ai/assess-idea", {
+        ...data,
+        type: selectedType,
       });
-    },
-  });
-
-  const createProjectMutation = useMutation({
-    mutationFn: async (data: any) => {
-      const response = await apiRequest("POST", "/api/projects", data);
-      return response.json();
-    },
-    onSuccess: () => {
+      const assessment = await assessmentResponse.json();
+      setAssessment(assessment);
+      
+      // Then submit to stakeholder endpoint for automatic organization
+      const submissionResponse = await apiRequest("POST", "/api/stakeholder/submit", {
+        ...data,
+        type: selectedType,
+        assessment,
+      });
+      const result = await submissionResponse.json();
+      
+      // Show success message with phase information
+      toast({
+        title: "Success!",
+        description: `Your ${selectedType} has been organized into ${result.phase} phase with ${result.tasksCreated} tasks created.`,
+      });
+      
       queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
-      toast({
-        title: "Success",
-        description: "Project created successfully!",
-      });
       form.reset();
       setAssessment(null);
-    },
-    onError: (error) => {
+    } catch (error) {
       toast({
         title: "Error",
-        description: "Failed to create project. Please try again.",
+        description: "Failed to submit. Please try again.",
         variant: "destructive",
       });
-    },
-  });
-
-  const handleAssess = async (data: IdeaFormData) => {
-    setIsAssessing(true);
-    await assessIdeaMutation.mutateAsync(data);
-    setIsAssessing(false);
-  };
-
-  const handleSubmit = (data: IdeaFormData) => {
-    if (assessment) {
-      createProjectMutation.mutate({
-        title: data.title,
-        description: data.description,
-        status: "ideas",
-        priority: assessment.overallScore >= 7 ? "high" : assessment.overallScore >= 5 ? "medium" : "low",
-        brief: assessment.feedback,
-        objectives: assessment.recommendations,
-        tags: data.targetAudience ? [data.targetAudience] : [],
-      });
+    } finally {
+      setIsAssessing(false);
     }
   };
 
@@ -111,183 +95,281 @@ export default function SubmitIdea() {
   };
 
   return (
-    <div className="p-6 max-w-4xl mx-auto">
+    <div className="p-6 max-w-6xl mx-auto">
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-gray-900 mb-2">Submit Your Idea</h1>
-        <p className="text-gray-600">Share your concept and get AI-powered feedback before creating a project.</p>
+        <h1 className="text-2xl font-bold text-gray-900 mb-2">Submit Your Vision</h1>
+        <p className="text-gray-600">
+          Share your idea or objective and get it automatically organized into structured project phases 
+          with AI-powered assessment and task generation.
+        </p>
       </div>
 
-      <div className="grid lg:grid-cols-2 gap-8">
-        {/* Idea Form */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center">
-              <Lightbulb className="h-5 w-5 mr-2" />
-              Idea Details
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={form.handleSubmit(handleAssess)} className="space-y-4">
-              <div>
-                <Label htmlFor="title">Idea Title *</Label>
-                <Input
-                  id="title"
-                  {...form.register("title")}
-                  placeholder="Enter your idea title"
-                />
-                {form.formState.errors.title && (
-                  <p className="text-sm text-red-600 mt-1">{form.formState.errors.title.message}</p>
-                )}
-              </div>
+      <div className="space-y-6">
+        {/* Type Selection */}
+        <div className="grid grid-cols-2 gap-4 mb-6">
+          <Card 
+            className={`cursor-pointer transition-all hover:shadow-md ${
+              selectedType === "idea" ? "ring-2 ring-blue-500 bg-blue-50" : ""
+            }`}
+            onClick={() => {
+              setSelectedType("idea");
+              form.setValue("type", "idea");
+            }}
+          >
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center text-lg">
+                <Lightbulb className="h-5 w-5 mr-2 text-yellow-600" />
+                Idea
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-gray-600">
+                A creative concept or solution that needs development, validation, and execution.
+              </p>
+              <ul className="text-xs text-gray-500 mt-2 space-y-1">
+                <li>• Requires exploration and refinement</li>
+                <li>• May need market validation</li>
+                <li>• Creative and innovative focus</li>
+              </ul>
+            </CardContent>
+          </Card>
 
-              <div>
-                <Label htmlFor="description">Description *</Label>
-                <Textarea
-                  id="description"
-                  {...form.register("description")}
-                  placeholder="Describe your idea in detail"
-                  rows={4}
-                />
-                {form.formState.errors.description && (
-                  <p className="text-sm text-red-600 mt-1">{form.formState.errors.description.message}</p>
-                )}
-              </div>
+          <Card 
+            className={`cursor-pointer transition-all hover:shadow-md ${
+              selectedType === "objective" ? "ring-2 ring-blue-500 bg-blue-50" : ""
+            }`}
+            onClick={() => {
+              setSelectedType("objective");
+              form.setValue("type", "objective");
+            }}
+          >
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center text-lg">
+                <Target className="h-5 w-5 mr-2 text-blue-600" />
+                Objective
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-sm text-gray-600">
+                A specific goal or outcome that needs to be achieved through structured execution.
+              </p>
+              <ul className="text-xs text-gray-500 mt-2 space-y-1">
+                <li>• Clear, measurable outcome</li>
+                <li>• Defined success criteria</li>
+                <li>• Strategic and goal-oriented</li>
+              </ul>
+            </CardContent>
+          </Card>
+        </div>
 
-              <div>
-                <Label htmlFor="targetAudience">Target Audience</Label>
-                <Input
-                  id="targetAudience"
-                  {...form.register("targetAudience")}
-                  placeholder="Who is this idea for?"
-                />
-              </div>
-
-              <div>
-                <Label htmlFor="budget">Budget Range</Label>
-                <Input
-                  id="budget"
-                  {...form.register("budget")}
-                  placeholder="e.g., $10,000 - $50,000"
-                />
-              </div>
-
-              <Button
-                type="submit"
-                disabled={isAssessing}
-                className="w-full bg-primary hover:bg-primary/90"
-              >
-                {isAssessing ? (
-                  <>
-                    <Zap className="h-4 w-4 mr-2 animate-spin" />
-                    Assessing Idea...
-                  </>
-                ) : (
-                  <>
-                    <Zap className="h-4 w-4 mr-2" />
-                    Assess Idea
-                  </>
-                )}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-
-        {/* Assessment Results */}
-        {assessment && (
+        <div className="grid lg:grid-cols-2 gap-8">
+          {/* Submission Form */}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center">
-                <CheckCircle className="h-5 w-5 mr-2" />
-                AI Assessment Results
+                {selectedType === "idea" ? (
+                  <>
+                    <Lightbulb className="h-5 w-5 mr-2" />
+                    Idea Details
+                  </>
+                ) : (
+                  <>
+                    <Target className="h-5 w-5 mr-2" />
+                    Objective Details
+                  </>
+                )}
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-6">
-              {/* Overall Score */}
-              <div className="text-center">
-                <div className={`text-3xl font-bold ${getScoreColor(assessment.overallScore)}`}>
-                  {assessment.overallScore}/10
-                </div>
-                <p className="text-sm text-gray-600">Overall Score</p>
-              </div>
-
-              {/* Individual Scores */}
-              <div className="grid grid-cols-2 gap-4">
-                <div className="text-center">
-                  <Badge className={getScoreBadgeColor(assessment.qualityScore)}>
-                    {assessment.qualityScore}/10
-                  </Badge>
-                  <p className="text-xs text-gray-600 mt-1">Quality</p>
-                </div>
-                <div className="text-center">
-                  <Badge className={getScoreBadgeColor(assessment.feasibilityScore)}>
-                    {assessment.feasibilityScore}/10
-                  </Badge>
-                  <p className="text-xs text-gray-600 mt-1">Feasibility</p>
-                </div>
-                <div className="text-center">
-                  <Badge className={getScoreBadgeColor(assessment.innovationScore)}>
-                    {assessment.innovationScore}/10
-                  </Badge>
-                  <p className="text-xs text-gray-600 mt-1">Innovation</p>
-                </div>
-                <div className="text-center">
-                  <Badge className={getScoreBadgeColor(assessment.marketPotential)}>
-                    {assessment.marketPotential}/10
-                  </Badge>
-                  <p className="text-xs text-gray-600 mt-1">Market Potential</p>
-                </div>
-              </div>
-
-              {/* Feedback */}
-              <div>
-                <h4 className="font-medium text-gray-900 mb-2">Feedback</h4>
-                <p className="text-sm text-gray-700">{assessment.feedback}</p>
-              </div>
-
-              {/* Recommendations */}
-              {assessment.recommendations?.length > 0 && (
+            <CardContent>
+              <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
                 <div>
-                  <h4 className="font-medium text-gray-900 mb-2">Recommendations</h4>
-                  <ul className="text-sm text-gray-700 space-y-1">
-                    {assessment.recommendations.map((rec: string, index: number) => (
-                      <li key={index} className="flex items-start">
-                        <span className="text-green-600 mr-2">•</span>
-                        {rec}
-                      </li>
-                    ))}
-                  </ul>
+                  <Label htmlFor="title">
+                    {selectedType === "idea" ? "Idea" : "Objective"} Title *
+                  </Label>
+                  <Input
+                    id="title"
+                    {...form.register("title")}
+                    placeholder={
+                      selectedType === "idea" 
+                        ? "Enter your idea title" 
+                        : "Enter your objective title"
+                    }
+                  />
+                  {form.formState.errors.title && (
+                    <p className="text-sm text-red-600 mt-1">{form.formState.errors.title.message}</p>
+                  )}
                 </div>
-              )}
 
-              {/* Risks */}
-              {assessment.risks?.length > 0 && (
                 <div>
-                  <h4 className="font-medium text-gray-900 mb-2 flex items-center">
-                    <AlertCircle className="h-4 w-4 mr-1 text-yellow-600" />
-                    Potential Risks
-                  </h4>
-                  <ul className="text-sm text-gray-700 space-y-1">
-                    {assessment.risks.map((risk: string, index: number) => (
-                      <li key={index} className="flex items-start">
-                        <span className="text-yellow-600 mr-2">•</span>
-                        {risk}
-                      </li>
-                    ))}
-                  </ul>
+                  <Label htmlFor="description">
+                    {selectedType === "idea" ? "Idea" : "Objective"} Description *
+                  </Label>
+                  <Textarea
+                    id="description"
+                    {...form.register("description")}
+                    placeholder={
+                      selectedType === "idea" 
+                        ? "Describe your idea in detail. What problem does it solve? How does it work?"
+                        : "Describe your objective. What needs to be accomplished? What are the success criteria?"
+                    }
+                    rows={4}
+                  />
+                  {form.formState.errors.description && (
+                    <p className="text-sm text-red-600 mt-1">{form.formState.errors.description.message}</p>
+                  )}
                 </div>
-              )}
 
-              {/* Create Project Button */}
-              <Button
-                onClick={form.handleSubmit(handleSubmit)}
-                disabled={createProjectMutation.isPending}
-                className="w-full bg-green-600 hover:bg-green-700"
-              >
-                {createProjectMutation.isPending ? "Creating Project..." : "Create Project"}
-              </Button>
+                <div>
+                  <Label htmlFor="targetAudience">Target Audience (Optional)</Label>
+                  <Input
+                    id="targetAudience"
+                    {...form.register("targetAudience")}
+                    placeholder="Who is this for? (e.g., young professionals, small businesses)"
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="budget">Budget Range (Optional)</Label>
+                  <Input
+                    id="budget"
+                    {...form.register("budget")}
+                    placeholder="e.g., $5,000 - $10,000 or 'Small Budget'"
+                  />
+                </div>
+
+                <div>
+                  <Label htmlFor="expectedOutcome">Expected Outcome (Optional)</Label>
+                  <Textarea
+                    id="expectedOutcome"
+                    {...form.register("expectedOutcome")}
+                    placeholder="What do you hope to achieve? What does success look like?"
+                    rows={3}
+                  />
+                </div>
+
+                <Button 
+                  type="submit" 
+                  className="w-full" 
+                  disabled={isAssessing}
+                >
+                  {isAssessing ? (
+                    <>
+                      <Zap className="h-4 w-4 mr-2 animate-spin" />
+                      Analyzing & Creating Project...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle className="h-4 w-4 mr-2" />
+                      Submit & Create Project
+                    </>
+                  )}
+                </Button>
+              </form>
             </CardContent>
           </Card>
-        )}
+
+          {/* AI Assessment Results */}
+          {assessment && (
+            <Card>
+              <CardHeader>
+                <CardTitle className="flex items-center">
+                  <Zap className="h-5 w-5 mr-2" />
+                  AI Assessment
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {/* Overall Score */}
+                <div className="text-center">
+                  <div className="text-3xl font-bold mb-2">
+                    <span className={getScoreColor(assessment.overallScore)}>
+                      {assessment.overallScore}/10
+                    </span>
+                  </div>
+                  <Badge className={getScoreBadgeColor(assessment.overallScore)}>
+                    {assessment.overallScore >= 7 ? "High Potential" : 
+                     assessment.overallScore >= 5 ? "Moderate Potential" : "Needs Development"}
+                  </Badge>
+                </div>
+
+                {/* Detailed Scores */}
+                <div className="space-y-3">
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm font-medium">Quality</span>
+                    <span className={`font-semibold ${getScoreColor(assessment.qualityScore)}`}>
+                      {assessment.qualityScore}/10
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm font-medium">Feasibility</span>
+                    <span className={`font-semibold ${getScoreColor(assessment.feasibilityScore)}`}>
+                      {assessment.feasibilityScore}/10
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm font-medium">Innovation</span>
+                    <span className={`font-semibold ${getScoreColor(assessment.innovationScore)}`}>
+                      {assessment.innovationScore}/10
+                    </span>
+                  </div>
+                  <div className="flex justify-between items-center">
+                    <span className="text-sm font-medium">Market Potential</span>
+                    <span className={`font-semibold ${getScoreColor(assessment.marketPotential)}`}>
+                      {assessment.marketPotential}/10
+                    </span>
+                  </div>
+                </div>
+
+                {/* Feedback */}
+                {assessment.feedback && (
+                  <div>
+                    <h4 className="font-semibold mb-2">Feedback</h4>
+                    <p className="text-sm text-gray-600">{assessment.feedback}</p>
+                  </div>
+                )}
+
+                {/* Recommendations */}
+                {assessment.recommendations && assessment.recommendations.length > 0 && (
+                  <div>
+                    <h4 className="font-semibold mb-2">Recommendations</h4>
+                    <ul className="text-sm text-gray-600 space-y-1">
+                      {assessment.recommendations.map((rec: string, index: number) => (
+                        <li key={index} className="flex items-start">
+                          <CheckCircle className="h-4 w-4 mr-2 mt-0.5 text-green-500 flex-shrink-0" />
+                          {rec}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Risks */}
+                {assessment.risks && assessment.risks.length > 0 && (
+                  <div>
+                    <h4 className="font-semibold mb-2">Potential Risks</h4>
+                    <ul className="text-sm text-gray-600 space-y-1">
+                      {assessment.risks.map((risk: string, index: number) => (
+                        <li key={index} className="flex items-start">
+                          <AlertCircle className="h-4 w-4 mr-2 mt-0.5 text-yellow-500 flex-shrink-0" />
+                          {risk}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Suggested Phase */}
+                {assessment.suggestedPhase && (
+                  <div className="bg-blue-50 p-3 rounded-lg">
+                    <h4 className="font-semibold mb-1">Suggested Starting Phase</h4>
+                    <p className="text-sm text-blue-700 capitalize">
+                      {assessment.suggestedPhase.replace('_', ' ')}
+                    </p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+        </div>
       </div>
     </div>
   );

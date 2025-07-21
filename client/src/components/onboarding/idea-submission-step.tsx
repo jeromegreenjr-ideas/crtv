@@ -92,7 +92,7 @@ export function IdeaSubmissionStep({ onSubmissionComplete }: IdeaSubmissionStepP
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 max-h-[80vh] overflow-y-auto">
       <div className="text-center mb-6">
         <h2 className="text-xl font-semibold mb-2">Share Your Vision</h2>
         <p className="text-gray-600">

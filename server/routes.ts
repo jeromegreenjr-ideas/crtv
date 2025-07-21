@@ -444,7 +444,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Stakeholder-specific submission endpoint with automatic project phase organization
   app.post('/api/stakeholder/submit', isAuthenticated, async (req, res) => {
     try {
-      const userId = req.user?.claims?.sub;
+      const userId = (req.user as any)?.claims?.sub;
       const user = await storage.getUser(userId);
       
       // Ensure only stakeholders can submit ideas/objectives
@@ -464,12 +464,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         description,
         type,
         stakeholderId: userId,
-        status: "submitted",
+        status: "submitted" as const,
         phase: assessment?.suggestedPhase || "design",
         // Store assessment data as metadata
         aiAssessment: assessment ? JSON.stringify(assessment) : null,
         qualityScore: assessment?.overallScore || 5,
-        priority: assessment?.overallScore > 7 ? "high" : assessment?.overallScore > 5 ? "medium" : "low",
+        priority: assessment?.overallScore > 7 ? "high" as const : assessment?.overallScore > 5 ? "medium" as const : "low" as const,
         targetAudience,
         budget,
         expectedOutcome
