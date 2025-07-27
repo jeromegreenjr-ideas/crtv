@@ -67,6 +67,40 @@
 }
 
 @layer components {
+  /* Grid System */
+  .container-grid {
+    @apply mx-auto px-4 sm:px-6 lg:px-8;
+    width: 100%;
+    max-width: 1440px;
+  }
+
+  .grid-responsive {
+    @apply grid gap-4 md:gap-6 lg:gap-8;
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  @media (min-width: 640px) {
+    .grid-responsive {
+      grid-template-columns: repeat(8, 1fr);
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .grid-responsive {
+      grid-template-columns: repeat(12, 1fr);
+    }
+  }
+
+  /* Spacing System (8-point grid) */
+  .space-xs { @apply p-1; } /* 4px */
+  .space-sm { @apply p-2; } /* 8px */
+  .space-md { @apply p-4; } /* 16px */
+  .space-lg { @apply p-6; } /* 24px */
+  .space-xl { @apply p-8; } /* 32px */
+  .space-2xl { @apply p-12; } /* 48px */
+  .space-3xl { @apply p-16; } /* 64px */
+
+  /* Scrollbar Styling */
   .custom-scrollbar {
     scrollbar-width: thin;
     scrollbar-color: hsl(240, 3.7%, 15.9%) hsl(240, 4.8%, 95.9%);
@@ -87,6 +121,56 @@
 
   .custom-scrollbar::-webkit-scrollbar-thumb:hover {
     background: hsl(240, 3.7%, 15.9%);
+  }
+
+  /* Responsive Padding Utilities */
+  .responsive-padding {
+    @apply px-4 py-6 sm:px-6 sm:py-8 lg:px-8 lg:py-10;
+  }
+
+  /* Card Components with Better Spacing */
+  .card-compact {
+    @apply p-4 space-y-3;
+  }
+
+  .card-comfortable {
+    @apply p-6 space-y-4;
+  }
+
+  .card-spacious {
+    @apply p-8 space-y-6;
+  }
+
+  /* Typography with Better Line Heights */
+  .text-readable {
+    @apply leading-relaxed;
+  }
+
+  .text-comfortable {
+    @apply leading-loose;
+  }
+
+  /* Mobile Touch Targets */
+  .touch-target {
+    @apply min-h-[44px] min-w-[44px];
+  }
+
+  /* Section Spacing */
+  .section-spacing {
+    @apply mb-8 lg:mb-12;
+  }
+
+  /* Layout Utilities */
+  .stack {
+    @apply flex flex-col space-y-4;
+  }
+
+  .stack-sm {
+    @apply flex flex-col space-y-2;
+  }
+
+  .stack-lg {
+    @apply flex flex-col space-y-6;
   }
 }
 

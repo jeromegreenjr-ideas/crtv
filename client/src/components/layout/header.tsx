@@ -30,13 +30,9 @@ export function Header() {
   if (!user) return null;
 
   return (
-    <header className="bg-white border-b border-gray-200 px-6 py-4">
+    <header className="hidden lg:block bg-white border-b border-gray-200 px-6 py-4">
       <div className="flex items-center justify-between">
         <div className="flex items-center space-x-4">
-          <Button variant="ghost" size="sm" className="lg:hidden">
-            <Menu className="h-5 w-5" />
-          </Button>
-          
           <div className="flex items-center space-x-2 text-sm text-gray-500">
             <span>Welcome back, {user.firstName || user.email}!</span>
           </div>
