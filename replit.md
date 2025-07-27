@@ -10,6 +10,16 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+**July 27, 2025 - HR Performance Feedback System Implementation**
+- Added feedbackReports table for checkpoint-level performance evaluation
+- Added producerLevels table to track producer tier ratings (1-5)
+- Implemented comprehensive feedback APIs (POST /feedback-report, GET /user-performance/:userId)
+- Created automatic tier calculation based on quality, timeliness, and collaboration scores
+- Added feedback completion tracking that prevents checkpoint closure until all feedback submitted
+- Implemented producer performance aggregation with rolling averages
+- Added HR-only manual tier override capability (PATCH /producer-level/:userId)
+- Created producer feedback requirement tracking for checkpoint managers
+
 **July 27, 2025 - Real-time Workflow Transformation Implementation**
 - Implemented comprehensive submitIdeaAndCreateProjectFlow() orchestration trigger
 - Automated creation of 5-stage project workflows from submitted ideas/objectives

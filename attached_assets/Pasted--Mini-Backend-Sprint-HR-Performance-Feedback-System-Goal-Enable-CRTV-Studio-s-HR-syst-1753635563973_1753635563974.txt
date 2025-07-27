@@ -1,0 +1,90 @@
+
+# 🎯 Mini Backend Sprint: HR Performance & Feedback System
+
+## 📍 Goal
+Enable CRTV Studio’s HR system to collect feedback at the checkpoint level, monitor producer performance across roles/projects, and assign tier levels that influence eligibility and task assignment.
+
+---
+
+## ✅ Sprint Tasks
+
+### 1. Schema Definitions
+
+#### `FeedbackReport` Table
+
+| Field                | Type          | Description                                   |
+|---------------------|---------------|-----------------------------------------------|
+| `id`                | UUID (PK)     | Unique report ID                              |
+| `checkpoint_id`     | FK            | Related checkpoint                            |
+| `project_id`        | FK            | Related project                               |
+| `reviewer_id`       | FK            | User submitting the feedback                  |
+| `reviewee_id`       | FK            | User being reviewed                           |
+| `role_tagged_as`    | ENUM          | `director` | `pm` | `producer`               |
+| `quality_score`     | Integer (1–5) | Work quality                                  |
+| `timeliness_score`  | Integer (1–5) | Delivery speed                                |
+| `collab_score`      | Integer (1–5) | Communication/collaboration                   |
+| `comments`          | Text          | Optional freeform notes                       |
+| `submitted_at`      | Timestamp     | Auto-generated on submission                  |
+
+---
+
+#### `ProducerLevel` Table
+
+| Field           | Type        | Description                                |
+|----------------|-------------|--------------------------------------------|
+| `user_id`      | FK          | Tied to `User` table                       |
+| `tier`         | ENUM (1–5)  | Tier rating for project assignment filters |
+| `last_updated` | Timestamp   | Track recency for scoring model            |
+
+---
+
+### 2. Enums to Add
+
+- `role_tagged_as`: `'producer' | 'director' | 'project_manager'`
+- `producer_tier`: `'1' | '2' | '3' | '4' | '5'`
+
+---
+
+### 3. Logic: Feedback Trigger & Rollup Engine
+
+#### a. Checkpoint Completion Trigger
+- When a checkpoint nears 100%:
+  - System requests feedback from:
+    - Director → each producer
+    - PM → each producer
+    - Peer feedback (optional)
+  - Checkpoint can’t fully close until all required feedback is submitted.
+
+#### b. Performance Aggregation
+- Scheduled function or API:
+  - Calculates rolling average across feedback reports
+  - Updates `ProducerLevel` based on:
+    - Quality
+    - Timeliness
+    - Collaboration
+    - Filters by last 30 days or recent 5 projects
+
+---
+
+### 4. APIs
+
+- `POST /feedback-report`  
+  Submit a feedback report per checkpoint.
+
+- `GET /user-performance/:user_id`  
+  View average scores and current tier.
+
+- `GET /checkpoint-feedback/:checkpoint_id`  
+  View all feedback reports for a checkpoint.
+
+- `PATCH /producer-level/:user_id`  
+  Manual override of tier level (admin only).
+
+---
+
+## 📤 Deliverables
+
+- Schema updates
+- Functional logic for feedback submission and aggregation
+- Tier update engine
+- Optional seed function for dummy feedback data

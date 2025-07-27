@@ -12,6 +12,7 @@ import {
 import { assessIdeaQuality, generateProjectBrief, generateTaskSuggestions } from "./services/openai";
 import { createProjectWithWorkflow } from "./services/projectCreation";
 import { projectOrchestrationService } from "./services/projectOrchestration";
+import { insertFeedbackReportSchema } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -661,6 +662,195 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error updating task status:", error);
       res.status(500).json({ message: "Failed to update task status" });
+    }
+  });
+
+  // HR Performance System endpoints
+  
+  // Submit feedback report for a checkpoint
+  app.post('/api/feedback-report', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      // Only directors, PMs, and HR can submit feedback
+      if (!user || !['director', 'project_manager', 'hr'].includes(user.role)) {
+        return res.status(403).json({ message: "Unauthorized to submit feedback" });
+      }
+      
+      const validated = insertFeedbackReportSchema.parse({
+        ...req.body,
+        reviewerId: userId,
+      });
+      
+      // Create the feedback report
+      const report = await storage.createFeedbackReport(validated);
+      
+      // Check if all feedback is complete for this checkpoint
+      const feedbackComplete = await storage.checkCheckpointFeedbackComplete(validated.checkpointId);
+      
+      if (feedbackComplete) {
+        // Get all producers who received feedback for this checkpoint
+        const checkpointFeedbacks = await storage.getFeedbackReportsByCheckpoint(validated.checkpointId);
+        const producerIds = [...new Set(checkpointFeedbacks.map(f => f.revieweeId))];
+        
+        // Update producer levels for all reviewed producers
+        for (const producerId of producerIds) {
+          await storage.calculateAndUpdateProducerLevel(producerId);
+        }
+        
+        // Update checkpoint status if all feedback is complete
+        const checkpoint = await storage.getCheckpoint(validated.checkpointId);
+        if (checkpoint?.completionPercentage === 100 && checkpoint.status !== 'completed') {
+          await storage.updateCheckpoint(validated.checkpointId, {
+            status: 'completed',
+          });
+        }
+      }
+      
+      res.json({ 
+        report,
+        feedbackComplete,
+        message: "Feedback submitted successfully" 
+      });
+    } catch (error) {
+      console.error("Error submitting feedback:", error);
+      res.status(500).json({ message: "Failed to submit feedback" });
+    }
+  });
+  
+  // Get user performance data
+  app.get('/api/user-performance/:userId', isAuthenticated, async (req: any, res) => {
+    try {
+      const { userId } = req.params;
+      const requestingUserId = req.user.claims.sub;
+      const requestingUser = await storage.getUser(requestingUserId);
+      
+      // Users can view their own performance, or HR/Directors can view anyone's
+      if (userId !== requestingUserId && 
+          (!requestingUser || !['hr', 'director'].includes(requestingUser.role))) {
+        return res.status(403).json({ message: "Unauthorized to view this performance data" });
+      }
+      
+      const performance = await storage.getUserPerformance(userId);
+      const recentFeedback = await storage.getFeedbackReportsByReviewee(userId);
+      
+      res.json({
+        ...performance,
+        recentFeedback: recentFeedback.slice(0, 10), // Last 10 feedback reports
+      });
+    } catch (error) {
+      console.error("Error fetching user performance:", error);
+      res.status(500).json({ message: "Failed to fetch user performance" });
+    }
+  });
+  
+  // Get all feedback for a checkpoint
+  app.get('/api/checkpoint-feedback/:checkpointId', isAuthenticated, async (req: any, res) => {
+    try {
+      const checkpointId = parseInt(req.params.checkpointId);
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      // Check if user has access to this checkpoint
+      const checkpoint = await storage.getCheckpoint(checkpointId);
+      if (!checkpoint) {
+        return res.status(404).json({ message: "Checkpoint not found" });
+      }
+      
+      const project = await storage.getProject(checkpoint.projectId);
+      if (!project) {
+        return res.status(404).json({ message: "Project not found" });
+      }
+      
+      // Check if user is tagged to this project or is HR
+      const projectTags = await storage.getProjectTags(project.id);
+      const isTagged = projectTags.some(tag => tag.userId === userId);
+      const isHR = user?.role === 'hr';
+      
+      if (!isTagged && !isHR) {
+        return res.status(403).json({ message: "Unauthorized to view checkpoint feedback" });
+      }
+      
+      const feedbackReports = await storage.getFeedbackReportsByCheckpoint(checkpointId);
+      const producersNeeding = await storage.getProducersNeedingFeedback(checkpointId);
+      
+      res.json({
+        feedbackReports,
+        producersNeedingFeedback: producersNeeding,
+        feedbackComplete: producersNeeding.length === 0,
+      });
+    } catch (error) {
+      console.error("Error fetching checkpoint feedback:", error);
+      res.status(500).json({ message: "Failed to fetch checkpoint feedback" });
+    }
+  });
+  
+  // Manual override of producer tier (HR only)
+  app.patch('/api/producer-level/:userId', isAuthenticated, async (req: any, res) => {
+    try {
+      const requestingUserId = req.user.claims.sub;
+      const requestingUser = await storage.getUser(requestingUserId);
+      
+      // Only HR can manually update producer levels
+      if (!requestingUser || requestingUser.role !== 'hr') {
+        return res.status(403).json({ message: "Only HR can update producer levels" });
+      }
+      
+      const { userId } = req.params;
+      const { tier } = req.body;
+      
+      if (!tier || !['1', '2', '3', '4', '5'].includes(tier)) {
+        return res.status(400).json({ message: "Invalid tier value" });
+      }
+      
+      await storage.updateProducerLevel(userId, { tier });
+      
+      res.json({ 
+        message: "Producer level updated successfully",
+        userId,
+        newTier: tier,
+      });
+    } catch (error) {
+      console.error("Error updating producer level:", error);
+      res.status(500).json({ message: "Failed to update producer level" });
+    }
+  });
+  
+  // Get producers needing feedback for a checkpoint
+  app.get('/api/checkpoint/:checkpointId/feedback-needed', isAuthenticated, async (req: any, res) => {
+    try {
+      const checkpointId = parseInt(req.params.checkpointId);
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      // Only directors, PMs, and HR can see who needs feedback
+      if (!user || !['director', 'project_manager', 'hr'].includes(user.role)) {
+        return res.status(403).json({ message: "Unauthorized to view feedback requirements" });
+      }
+      
+      const producersNeeding = await storage.getProducersNeedingFeedback(checkpointId);
+      
+      // Get user details for each producer
+      const producerDetails = await Promise.all(
+        producersNeeding.map(async (producerId) => {
+          const producer = await storage.getUser(producerId);
+          const performance = await storage.getUserPerformance(producerId);
+          return {
+            ...producer,
+            currentTier: performance.tier,
+          };
+        })
+      );
+      
+      res.json({
+        checkpointId,
+        producersNeedingFeedback: producerDetails,
+        totalNeeded: producerDetails.length,
+      });
+    } catch (error) {
+      console.error("Error fetching feedback requirements:", error);
+      res.status(500).json({ message: "Failed to fetch feedback requirements" });
     }
   });
 

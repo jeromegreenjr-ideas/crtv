@@ -9,6 +9,7 @@ import {
   integer,
   boolean,
   pgEnum,
+  decimal,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
@@ -105,6 +106,10 @@ export const taskStatusEnum = pgEnum("task_status", ["pending", "assigned", "in_
 
 // Onboarding phase enum
 export const onboardingPhaseEnum = pgEnum("onboarding_phase", ["phase_zero", "phase_one", "phase_two", "phase_three", "phase_four"]);
+
+// HR Performance System Enums
+export const roleTaggedAsEnum = pgEnum("role_tagged_as", ["producer", "director", "project_manager"]);
+export const producerTierEnum = pgEnum("producer_tier", ["1", "2", "3", "4", "5"]);
 
 // Users table (required for Replit Auth)
 export const users = pgTable("users", {
@@ -310,8 +315,37 @@ export const notifications = pgTable("notifications", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// HR Performance System Tables
+
+// Feedback Reports table - Checkpoint-level performance feedback
+export const feedbackReports = pgTable("feedback_reports", {
+  id: serial("id").primaryKey(),
+  checkpointId: integer("checkpoint_id").references(() => checkpoints.id).notNull(),
+  projectId: integer("project_id").references(() => projects.id).notNull(),
+  reviewerId: varchar("reviewer_id").references(() => users.id).notNull(),
+  revieweeId: varchar("reviewee_id").references(() => users.id).notNull(),
+  roleTaggedAs: roleTaggedAsEnum("role_tagged_as").notNull(),
+  qualityScore: integer("quality_score").notNull(), // 1-5 scale
+  timelinessScore: integer("timeliness_score").notNull(), // 1-5 scale
+  collabScore: integer("collab_score").notNull(), // 1-5 scale
+  comments: text("comments"),
+  submittedAt: timestamp("submitted_at").defaultNow().notNull(),
+});
+
+// Producer Levels table - Track producer tier ratings
+export const producerLevels = pgTable("producer_levels", {
+  userId: varchar("user_id").references(() => users.id).primaryKey(),
+  tier: producerTierEnum("tier").notNull().default("3"), // Default to middle tier
+  averageQuality: decimal("average_quality", { precision: 3, scale: 2 }),
+  averageTimeliness: decimal("average_timeliness", { precision: 3, scale: 2 }),
+  averageCollab: decimal("average_collab", { precision: 3, scale: 2 }),
+  totalFeedbacks: integer("total_feedbacks").default(0),
+  lastCalculated: timestamp("last_calculated"),
+  lastUpdated: timestamp("last_updated").defaultNow(),
+});
+
 // Relations
-export const usersRelations = relations(users, ({ many }) => ({
+export const usersRelations = relations(users, ({ many, one }) => ({
   submittedIdeas: many(ideaObjectives),
   directorProjects: many(projects, { relationName: "directorProjects" }),
   managedProjects: many(projects, { relationName: "managedProjects" }),
@@ -324,6 +358,9 @@ export const usersRelations = relations(users, ({ many }) => ({
   onboardingProgress: many(onboardingProgress),
   notifications: many(notifications),
   producerAssignments: many(producerAssignments),
+  reviewsGiven: many(feedbackReports, { relationName: "reviewsGiven" }),
+  reviewsReceived: many(feedbackReports, { relationName: "reviewsReceived" }),
+  producerLevel: one(producerLevels),
 }));
 
 export const ideaObjectivesRelations = relations(ideaObjectives, ({ one, many }) => ({
@@ -366,6 +403,7 @@ export const checkpointsRelations = relations(checkpoints, ({ one, many }) => ({
     references: [users.id],
   }),
   tasks: many(tasks),
+  feedbackReports: many(feedbackReports),
 }));
 
 export const tasksRelations = relations(tasks, ({ one, many }) => ({
@@ -473,6 +511,35 @@ export const taskTemplatesRelations = relations(taskTemplates, ({ many }) => ({
   // Task templates don't have direct relations but are used for generation
 }));
 
+// HR Performance System Relations
+export const feedbackReportsRelations = relations(feedbackReports, ({ one }) => ({
+  checkpoint: one(checkpoints, {
+    fields: [feedbackReports.checkpointId],
+    references: [checkpoints.id],
+  }),
+  project: one(projects, {
+    fields: [feedbackReports.projectId],
+    references: [projects.id],
+  }),
+  reviewer: one(users, {
+    fields: [feedbackReports.reviewerId],
+    references: [users.id],
+    relationName: "reviewsGiven",
+  }),
+  reviewee: one(users, {
+    fields: [feedbackReports.revieweeId],
+    references: [users.id],
+    relationName: "reviewsReceived",
+  }),
+}));
+
+export const producerLevelsRelations = relations(producerLevels, ({ one }) => ({
+  user: one(users, {
+    fields: [producerLevels.userId],
+    references: [users.id],
+  }),
+}));
+
 // Zod schemas
 export const insertUserSchema = createInsertSchema(users).omit({
   createdAt: true,
@@ -537,6 +604,20 @@ export const insertNotificationSchema = createInsertSchema(notifications).omit({
   createdAt: true,
 });
 
+// HR Performance System Schemas
+export const insertFeedbackReportSchema = createInsertSchema(feedbackReports).omit({
+  id: true,
+  submittedAt: true,
+}).extend({
+  qualityScore: z.number().min(1).max(5),
+  timelinessScore: z.number().min(1).max(5),
+  collabScore: z.number().min(1).max(5),
+});
+
+export const insertProducerLevelSchema = createInsertSchema(producerLevels).omit({
+  lastUpdated: true,
+});
+
 // Types
 export type UpsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
@@ -560,3 +641,7 @@ export type InsertOnboardingProgress = z.infer<typeof insertOnboardingProgressSc
 export type OnboardingProgress = typeof onboardingProgress.$inferSelect;
 export type InsertNotification = z.infer<typeof insertNotificationSchema>;
 export type Notification = typeof notifications.$inferSelect;
+export type InsertFeedbackReport = z.infer<typeof insertFeedbackReportSchema>;
+export type FeedbackReport = typeof feedbackReports.$inferSelect;
+export type InsertProducerLevel = z.infer<typeof insertProducerLevelSchema>;
+export type ProducerLevel = typeof producerLevels.$inferSelect;

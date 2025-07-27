@@ -32,6 +32,12 @@ import {
   type InsertOnboardingProgress,
   type Notification,
   type InsertNotification,
+  feedbackReports,
+  producerLevels,
+  type FeedbackReport,
+  type InsertFeedbackReport,
+  type ProducerLevel,
+  type InsertProducerLevel,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, ilike, gte, lte, isNull, ne } from "drizzle-orm";
@@ -154,6 +160,22 @@ export interface IStorageV2 {
   
   // Project tags
   getProjectTags(projectId: number): Promise<any[]>;
+  
+  // HR Performance System methods
+  createFeedbackReport(data: InsertFeedbackReport): Promise<FeedbackReport>;
+  getFeedbackReportsByCheckpoint(checkpointId: number): Promise<FeedbackReport[]>;
+  getFeedbackReportsByReviewee(revieweeId: string): Promise<FeedbackReport[]>;
+  getUserPerformance(userId: string): Promise<{
+    tier: string;
+    averageQuality: number;
+    averageTimeliness: number;
+    averageCollab: number;
+    totalFeedbacks: number;
+  }>;
+  updateProducerLevel(userId: string, updates: Partial<ProducerLevel>): Promise<void>;
+  calculateAndUpdateProducerLevel(userId: string): Promise<void>;
+  getProducersNeedingFeedback(checkpointId: number): Promise<string[]>;
+  checkCheckpointFeedbackComplete(checkpointId: number): Promise<boolean>;
 }
 
 export class DatabaseStorageV2 implements IStorageV2 {
@@ -840,6 +862,163 @@ export class DatabaseStorageV2 implements IStorageV2 {
       .from(projectTags)
       .leftJoin(users, eq(projectTags.userId, users.id))
       .where(eq(projectTags.projectId, projectId));
+  }
+
+  // HR Performance System implementations
+  
+  async createFeedbackReport(data: InsertFeedbackReport): Promise<FeedbackReport> {
+    const [report] = await db
+      .insert(feedbackReports)
+      .values(data)
+      .returning();
+    return report;
+  }
+
+  async getFeedbackReportsByCheckpoint(checkpointId: number): Promise<FeedbackReport[]> {
+    return await db
+      .select()
+      .from(feedbackReports)
+      .where(eq(feedbackReports.checkpointId, checkpointId))
+      .orderBy(desc(feedbackReports.submittedAt));
+  }
+
+  async getFeedbackReportsByReviewee(revieweeId: string): Promise<FeedbackReport[]> {
+    return await db
+      .select()
+      .from(feedbackReports)
+      .where(eq(feedbackReports.revieweeId, revieweeId))
+      .orderBy(desc(feedbackReports.submittedAt));
+  }
+
+  async getUserPerformance(userId: string): Promise<{
+    tier: string;
+    averageQuality: number;
+    averageTimeliness: number;
+    averageCollab: number;
+    totalFeedbacks: number;
+  }> {
+    // Get producer level info
+    const [producerLevel] = await db
+      .select()
+      .from(producerLevels)
+      .where(eq(producerLevels.userId, userId));
+
+    // If no producer level exists yet, create default and return
+    if (!producerLevel) {
+      await db.insert(producerLevels).values({
+        userId,
+        tier: "3", // Default middle tier
+      });
+      
+      return {
+        tier: "3",
+        averageQuality: 0,
+        averageTimeliness: 0,
+        averageCollab: 0,
+        totalFeedbacks: 0,
+      };
+    }
+
+    return {
+      tier: producerLevel.tier,
+      averageQuality: producerLevel.averageQuality ? parseFloat(producerLevel.averageQuality) : 0,
+      averageTimeliness: producerLevel.averageTimeliness ? parseFloat(producerLevel.averageTimeliness) : 0,
+      averageCollab: producerLevel.averageCollab ? parseFloat(producerLevel.averageCollab) : 0,
+      totalFeedbacks: producerLevel.totalFeedbacks || 0,
+    };
+  }
+
+  async updateProducerLevel(userId: string, updates: Partial<ProducerLevel>): Promise<void> {
+    await db
+      .update(producerLevels)
+      .set({
+        ...updates,
+        lastUpdated: new Date(),
+      })
+      .where(eq(producerLevels.userId, userId));
+  }
+
+  async calculateAndUpdateProducerLevel(userId: string): Promise<void> {
+    // Get all feedback reports for this user
+    const feedbacks = await this.getFeedbackReportsByReviewee(userId);
+    
+    if (feedbacks.length === 0) return;
+
+    // Calculate averages
+    const totalQuality = feedbacks.reduce((sum, f) => sum + f.qualityScore, 0);
+    const totalTimeliness = feedbacks.reduce((sum, f) => sum + f.timelinessScore, 0);
+    const totalCollab = feedbacks.reduce((sum, f) => sum + f.collabScore, 0);
+    
+    const avgQuality = totalQuality / feedbacks.length;
+    const avgTimeliness = totalTimeliness / feedbacks.length;
+    const avgCollab = totalCollab / feedbacks.length;
+    
+    // Calculate overall average
+    const overallAverage = (avgQuality + avgTimeliness + avgCollab) / 3;
+    
+    // Determine tier based on overall average
+    let tier: string;
+    if (overallAverage >= 4.5) tier = "5";
+    else if (overallAverage >= 3.5) tier = "4";
+    else if (overallAverage >= 2.5) tier = "3";
+    else if (overallAverage >= 1.5) tier = "2";
+    else tier = "1";
+
+    // Check if producer level exists
+    const [existing] = await db
+      .select()
+      .from(producerLevels)
+      .where(eq(producerLevels.userId, userId));
+
+    if (existing) {
+      // Update existing
+      await this.updateProducerLevel(userId, {
+        tier: tier as any,
+        averageQuality: avgQuality.toFixed(2) as any,
+        averageTimeliness: avgTimeliness.toFixed(2) as any,
+        averageCollab: avgCollab.toFixed(2) as any,
+        totalFeedbacks: feedbacks.length,
+        lastCalculated: new Date(),
+      });
+    } else {
+      // Create new
+      await db.insert(producerLevels).values({
+        userId,
+        tier: tier as any,
+        averageQuality: avgQuality.toFixed(2) as any,
+        averageTimeliness: avgTimeliness.toFixed(2) as any,
+        averageCollab: avgCollab.toFixed(2) as any,
+        totalFeedbacks: feedbacks.length,
+        lastCalculated: new Date(),
+      });
+    }
+  }
+
+  async getProducersNeedingFeedback(checkpointId: number): Promise<string[]> {
+    // Get checkpoint and its tasks
+    const checkpoint = await this.getCheckpoint(checkpointId);
+    if (!checkpoint) return [];
+
+    // Get all tasks for this checkpoint
+    const tasks = await this.getTasksByCheckpoint(checkpointId);
+    
+    // Get unique producer IDs from tasks
+    const producerIds = [...new Set(tasks
+      .filter(t => t.assignedTo)
+      .map(t => t.assignedTo!)
+    )];
+
+    // Get existing feedback for this checkpoint
+    const existingFeedback = await this.getFeedbackReportsByCheckpoint(checkpointId);
+    const reviewedProducerIds = existingFeedback.map(f => f.revieweeId);
+
+    // Return producers who haven't been reviewed yet
+    return producerIds.filter(id => !reviewedProducerIds.includes(id));
+  }
+
+  async checkCheckpointFeedbackComplete(checkpointId: number): Promise<boolean> {
+    const producersNeeding = await this.getProducersNeedingFeedback(checkpointId);
+    return producersNeeding.length === 0;
   }
 }
 
