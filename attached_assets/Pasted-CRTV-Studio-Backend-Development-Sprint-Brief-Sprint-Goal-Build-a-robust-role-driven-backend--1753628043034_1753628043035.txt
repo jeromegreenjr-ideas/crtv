@@ -1,0 +1,108 @@
+CRTV Studio – Backend Development Sprint Brief
+
+🔥 Sprint Goal
+
+Build a robust, role-driven backend structure for CRTV Studio that transforms stakeholder ideas/objectives into projects, organized by development stages and compiled into checkpoint-driven tasks assigned to producers. This backend will power all workflow views, task updates, and status rollups across user dashboards (Stakeholders, Directors, PMs, Producers, HR).
+
+The current schema does not reflect the real-world orchestration or relationships needed to manage project flows, assignments, and reporting. Your goal is to restructure the schema to match the full lifecycle of development—from idea intake to task completion.
+
+⸻
+
+✅ Sprint Tasks
+
+1. Diagnose & Fix Existing Schema Limitations
+	•	Audit current data models for lack of modularity or role-based relationships.
+	•	Identify missing connections between ideas, projects, tasks, and users.
+
+2. Design & Implement New Relational Schema
+	•	Build tables to reflect each step in the workflow:
+Idea/Objective → Project → Stage/Checkpoint → Task → Assignment
+
+3. Create Role Tagging System
+	•	Enable Directors, PMs, and Stakeholders to be associated with project flows via tagging.
+
+4. Build Logic for Project & Task Auto-Generation
+	•	Once an idea or objective is submitted, auto-create:
+	•	A 5-stage project structure
+	•	Relevant checkpoints per stage
+	•	Preconfigured task templates (based on task type + producer role)
+
+5. Support Task Assignment Engine
+	•	Match producers to tasks using:
+	•	Role/type (e.g., graphic designer)
+	•	Availability
+	•	HR rating/performance tier
+
+6. Ensure Accurate Status Rollup
+	•	Ensure task statuses roll up to checkpoint %, project %, and idea stage status.
+
+⸻
+
+🧠 Context: Core Entities & Relationships
+
+🔹 IdeaObjective
+	•	Core submission: new creative concept (idea) or focused need (objective)
+	•	Fields:
+	•	id, title, description, type (‘idea’ | ‘objective’)
+	•	submitted_by_id (User FK), current_stage (1–5), status, timestamps
+
+🔹 Project
+	•	Represents a single development phase of the idea/objective
+	•	Fields:
+	•	id, idea_objective_id (FK), phase_number, phase_title
+	•	director_id, project_manager_id, status, timestamps
+
+🔹 Checkpoint
+	•	Key delivery node inside each project stage
+	•	Fields:
+	•	id, project_id (FK), title, description
+	•	due_date, required_roles, status
+
+🔹 Task
+	•	Unit of execution assigned to a producer
+	•	Fields:
+	•	id, checkpoint_id (FK), description, producer_type
+	•	assigned_to_id, status, priority, assets, thread, timestamps
+
+🔹 User
+	•	Platform user (Stakeholder, Director, PM, Producer, HR)
+	•	Fields:
+	•	id, name, role, producer_type (nullable), rating, availability_status
+
+🔹 ProjectTag
+	•	Many-to-many relationship between projects and users tagged by role
+	•	Fields:
+	•	id, project_id, user_id, role_tagged_as
+
+⸻
+
+🧭 Development Directive
+
+Phase 1: Schema Repair & Redesign
+	•	Decommission or refactor any rigid models that don’t reflect role-based collaboration or stage-based progression.
+	•	Create normalized relationships between:
+	•	Idea/Objectives ↔ Projects
+	•	Projects ↔ Checkpoints
+	•	Checkpoints ↔ Tasks
+	•	Tasks ↔ Producers
+
+Phase 2: Logic-Driven Automation
+	•	When a new Idea/Objective is submitted:
+	•	Auto-create 5 Project records (one per stage)
+	•	Auto-generate 3–5 Checkpoints per stage
+	•	Each Checkpoint spawns Task templates linked to default producer roles (e.g., UX wireframe → Designer)
+	•	Assign Directors/PMs to Projects using ProjectTag or direct FK
+
+Phase 3: Assignment Logic (For Later Connection)
+	•	Develop the interface (or endpoint) for matching and assigning producers to tasks using:
+	•	Task role requirement
+	•	Producer type
+	•	Availability
+	•	HR rating (≥ required threshold)
+
+⸻
+
+✍️ Final Output Requirements
+	•	schema.sql or TypeScript model files (depending on tech stack)
+	•	ER diagram or entity relationship map (if applicable)
+	•	API plan (optional, if frontend integration is considered in next sprint)
