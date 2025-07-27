@@ -47,8 +47,8 @@ export function MultiStepForm({
 
   return (
     <Card className="w-full max-w-4xl mx-auto">
-      <CardHeader>
-        <CardTitle className="text-center">{title}</CardTitle>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-center text-lg sm:text-xl">{title}</CardTitle>
         <div className="space-y-2">
           <Progress value={progress} className="w-full" />
           <p className="text-sm text-gray-600 text-center">
@@ -56,32 +56,32 @@ export function MultiStepForm({
           </p>
         </div>
       </CardHeader>
-      <CardContent>
-        <div className="min-h-[400px]">
-          <h3 className="text-lg font-semibold mb-4">
+      <CardContent className="px-4 sm:px-6">
+        <div className="min-h-[200px] sm:min-h-[300px] md:min-h-[400px]">
+          <h3 className="text-base sm:text-lg font-semibold mb-4">
             {steps[currentStep]?.title}
           </h3>
-          <div className="mb-8">
+          <div className="mb-6 sm:mb-8">
             {steps[currentStep]?.content}
           </div>
         </div>
         
-        <div className="flex justify-between items-center pt-6 border-t">
+        <div className="flex flex-col sm:flex-row justify-between items-center gap-4 pt-4 sm:pt-6 border-t">
           <Button
             variant="outline"
             onClick={handlePrevious}
             disabled={currentStep === 0}
-            className="flex items-center"
+            className="w-full sm:w-auto flex items-center justify-center order-2 sm:order-1"
           >
             <ChevronLeft className="h-4 w-4 mr-2" />
             Previous
           </Button>
           
-          <div className="flex space-x-2">
+          <div className="flex space-x-2 order-1 sm:order-2">
             {steps.map((_, index) => (
               <div
                 key={index}
-                className={`w-3 h-3 rounded-full ${
+                className={`w-2 h-2 sm:w-3 sm:h-3 rounded-full ${
                   index === currentStep
                     ? "bg-blue-600"
                     : index < currentStep
@@ -95,7 +95,7 @@ export function MultiStepForm({
           <Button
             onClick={handleNext}
             disabled={!canProceed || isLoading}
-            className="flex items-center"
+            className="w-full sm:w-auto flex items-center justify-center order-3"
           >
             {isLoading ? (
               "Loading..."

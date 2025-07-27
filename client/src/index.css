@@ -172,6 +172,18 @@
   .stack-lg {
     @apply flex flex-col space-y-6;
   }
+
+  /* Safe area padding for mobile devices */
+  .pb-safe {
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+
+  /* Fix for dialog on mobile */
+  @media (max-width: 640px) {
+    [role="dialog"] {
+      margin: 0 !important;
+    }
+  }
 }
 
 @layer utilities {

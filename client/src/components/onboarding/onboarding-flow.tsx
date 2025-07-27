@@ -159,15 +159,17 @@ export function OnboardingFlow({ isOpen, onClose }: OnboardingFlowProps) {
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl">
-        <MultiStepForm
-          title="Welcome to CRTV Studio"
-          steps={steps}
-          currentStep={currentStep}
-          onStepChange={setCurrentStep}
-          onComplete={handleComplete}
-          isLoading={updateUserMutation.isPending}
-        />
+      <DialogContent className="sm:max-w-2xl w-full h-full sm:h-auto sm:max-h-[90vh] overflow-y-auto p-0 sm:rounded-lg rounded-none fixed inset-0 sm:inset-auto sm:left-[50%] sm:top-[50%] sm:translate-x-[-50%] sm:translate-y-[-50%] translate-x-0 translate-y-0">
+        <div className="p-4 sm:p-6 pb-safe">
+          <MultiStepForm
+            title="Welcome to CRTV Studio"
+            steps={steps}
+            currentStep={currentStep}
+            onStepChange={setCurrentStep}
+            onComplete={handleComplete}
+            isLoading={updateUserMutation.isPending}
+          />
+        </div>
       </DialogContent>
     </Dialog>
   );
