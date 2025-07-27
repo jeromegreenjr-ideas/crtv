@@ -38,6 +38,9 @@ import {
   type InsertFeedbackReport,
   type ProducerLevel,
   type InsertProducerLevel,
+  userProfiles,
+  type UserProfile,
+  type InsertUserProfile,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, ilike, gte, lte, isNull, ne, inArray, asc, sql } from "drizzle-orm";
@@ -178,6 +181,12 @@ export interface IStorageV2 {
   calculateAndUpdateProducerLevel(userId: string): Promise<void>;
   getProducersNeedingFeedback(checkpointId: number): Promise<string[]>;
   checkCheckpointFeedbackComplete(checkpointId: number): Promise<boolean>;
+  
+  // User Profile methods
+  getUserProfile(userId: string): Promise<UserProfile | undefined>;
+  createUserProfile(profile: InsertUserProfile): Promise<UserProfile>;
+  updateUserProfile(userId: string, profile: Partial<InsertUserProfile>): Promise<UserProfile>;
+  ensureUserProfile(userId: string): Promise<UserProfile>;
 }
 
 export class DatabaseStorageV2 implements IStorageV2 {
@@ -853,7 +862,7 @@ export class DatabaseStorageV2 implements IStorageV2 {
   }
 
   async calculateCheckpointProgress(checkpointId: number): Promise<number> {
-    const tasks = await this.getTasksByCheckpoint(checkpointId);
+    const tasks = await this.getTasks({ checkpointId });
     if (tasks.length === 0) return 0;
     
     const completedTasks = tasks.filter(t => t.status === 'completed').length;
@@ -1023,7 +1032,7 @@ export class DatabaseStorageV2 implements IStorageV2 {
     if (!checkpoint) return [];
 
     // Get all tasks for this checkpoint
-    const tasks = await this.getTasksByCheckpoint(checkpointId);
+    const tasks = await this.getTasks({ checkpointId });
     
     // Get unique producer IDs from tasks
     const producerIds = [...new Set(tasks
@@ -1042,6 +1051,59 @@ export class DatabaseStorageV2 implements IStorageV2 {
   async checkCheckpointFeedbackComplete(checkpointId: number): Promise<boolean> {
     const producersNeeding = await this.getProducersNeedingFeedback(checkpointId);
     return producersNeeding.length === 0;
+  }
+
+  // User Profile methods
+  async getUserProfile(userId: string): Promise<UserProfile | undefined> {
+    const [profile] = await db
+      .select()
+      .from(userProfiles)
+      .where(eq(userProfiles.userId, userId));
+    return profile;
+  }
+
+  async createUserProfile(profile: InsertUserProfile): Promise<UserProfile> {
+    const [newProfile] = await db
+      .insert(userProfiles)
+      .values(profile)
+      .returning();
+    return newProfile;
+  }
+
+  async updateUserProfile(userId: string, profile: Partial<InsertUserProfile>): Promise<UserProfile> {
+    const [updatedProfile] = await db
+      .update(userProfiles)
+      .set({
+        ...profile,
+        updatedAt: new Date(),
+      })
+      .where(eq(userProfiles.userId, userId))
+      .returning();
+    return updatedProfile;
+  }
+
+  async ensureUserProfile(userId: string): Promise<UserProfile> {
+    // Check if profile exists
+    const existingProfile = await this.getUserProfile(userId);
+    if (existingProfile) {
+      return existingProfile;
+    }
+
+    // Get user for basic info
+    const user = await this.getUser(userId);
+    if (!user) {
+      throw new Error("User not found");
+    }
+
+    // Create default profile
+    return await this.createUserProfile({
+      userId,
+      skills: [],
+      abilities: [],
+      modePreference: "light",
+      level: 1,
+      isPublic: true,
+    });
   }
 }
 

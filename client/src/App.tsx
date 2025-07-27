@@ -22,6 +22,7 @@ import ProjectBoardPage from "@/pages/project-board";
 import TaskManager from "@/pages/task-manager";
 import Communication from "@/pages/communication";
 import TestRoleSwitch from "@/pages/test-role-switch";
+import Profile from "@/pages/profile";
 import NotFound from "@/pages/not-found";
 
 
@@ -118,6 +119,11 @@ function Router() {
         <Route path="/test-role-switch">
           <AppLayout>
             <TestRoleSwitch />
+          </AppLayout>
+        </Route>
+        <Route path="/profile">
+          <AppLayout>
+            <Profile />
           </AppLayout>
         </Route>
         <Route component={NotFound} />

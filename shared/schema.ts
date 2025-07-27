@@ -344,6 +344,26 @@ export const producerLevels = pgTable("producer_levels", {
   lastUpdated: timestamp("last_updated").defaultNow(),
 });
 
+// User Profile table for extended user information
+export const userProfiles = pgTable("user_profiles", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").references(() => users.id).notNull().unique(),
+  profileImage: text("profile_image"),
+  skills: text("skills").array(),
+  abilities: text("abilities").array(),
+  bio: text("bio"),
+  pronouns: text("pronouns"),
+  timezone: text("timezone"),
+  linkedinUrl: text("linkedin_url"),
+  portfolioUrl: text("portfolio_url"),
+  availability: jsonb("availability"),
+  modePreference: varchar("mode_preference", { length: 10 }).notNull().default("light"),
+  level: integer("level").notNull().default(1),
+  isPublic: boolean("is_public").notNull().default(true),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many, one }) => ({
   submittedIdeas: many(ideaObjectives),
@@ -361,6 +381,7 @@ export const usersRelations = relations(users, ({ many, one }) => ({
   reviewsGiven: many(feedbackReports, { relationName: "reviewsGiven" }),
   reviewsReceived: many(feedbackReports, { relationName: "reviewsReceived" }),
   producerLevel: one(producerLevels),
+  profile: one(userProfiles),
 }));
 
 export const ideaObjectivesRelations = relations(ideaObjectives, ({ one, many }) => ({
@@ -540,6 +561,13 @@ export const producerLevelsRelations = relations(producerLevels, ({ one }) => ({
   }),
 }));
 
+export const userProfilesRelations = relations(userProfiles, ({ one }) => ({
+  user: one(users, {
+    fields: [userProfiles.userId],
+    references: [users.id],
+  }),
+}));
+
 // Zod schemas
 export const insertUserSchema = createInsertSchema(users).omit({
   createdAt: true,
@@ -618,6 +646,13 @@ export const insertProducerLevelSchema = createInsertSchema(producerLevels).omit
   lastUpdated: true,
 });
 
+// User Profile Schema
+export const insertUserProfileSchema = createInsertSchema(userProfiles).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 // Types
 export type UpsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
@@ -645,3 +680,5 @@ export type InsertFeedbackReport = z.infer<typeof insertFeedbackReportSchema>;
 export type FeedbackReport = typeof feedbackReports.$inferSelect;
 export type InsertProducerLevel = z.infer<typeof insertProducerLevelSchema>;
 export type ProducerLevel = typeof producerLevels.$inferSelect;
+export type InsertUserProfile = z.infer<typeof insertUserProfileSchema>;
+export type UserProfile = typeof userProfiles.$inferSelect;

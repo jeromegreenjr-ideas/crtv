@@ -3,6 +3,7 @@ import { Sidebar } from "./sidebar";
 import { Header } from "./header";
 import { BottomNav } from "./bottom-nav";
 import { cn } from "@/lib/utils";
+import { Link } from "wouter";
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -52,11 +53,13 @@ export function AppLayout({ children }: AppLayoutProps) {
                 </svg>
               </button>
               
-              <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center">
-                <span className="text-white font-medium text-sm">
-                  {user.firstName?.[0] || user.email?.[0] || "U"}
-                </span>
-              </div>
+              <Link href="/profile">
+                <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center cursor-pointer hover:opacity-80 transition-opacity">
+                  <span className="text-white font-medium text-sm">
+                    {user.firstName?.[0] || user.email?.[0] || "U"}
+                  </span>
+                </div>
+              </Link>
             </div>
           </div>
         </header>

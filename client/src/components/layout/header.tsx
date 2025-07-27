@@ -6,9 +6,11 @@ import {
   DropdownMenu, 
   DropdownMenuContent, 
   DropdownMenuItem, 
-  DropdownMenuTrigger 
+  DropdownMenuTrigger,
+  DropdownMenuSeparator 
 } from "@/components/ui/dropdown-menu";
-import { Bell, Menu, Settings } from "lucide-react";
+import { Bell, Menu, Settings, User } from "lucide-react";
+import { Link } from "wouter";
 
 export function Header() {
   const { user } = useAuth();
@@ -18,7 +20,7 @@ export function Header() {
     enabled: !!user,
   });
 
-  const unreadCount = notifications.filter((n: any) => !n.isRead).length;
+  const unreadCount = (notifications as any[]).filter((n: any) => !n.isRead).length;
 
   const roleOptions = [
     { value: "source", label: "Source" },
@@ -41,7 +43,7 @@ export function Header() {
         <div className="flex items-center space-x-4">
           <select 
             className="appearance-none bg-gray-100 border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary"
-            defaultValue={user.role}
+            defaultValue={user.role || "stakeholder"}
           >
             {roleOptions.map((option) => (
               <option key={option.value} value={option.value}>
@@ -77,6 +79,13 @@ export function Header() {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              <DropdownMenuItem asChild>
+                <Link href="/profile" className="flex items-center cursor-pointer">
+                  <User className="mr-2 h-4 w-4" />
+                  <span>Profile</span>
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
               <DropdownMenuItem>
                 <a href="/api/logout" className="w-full">
                   Logout

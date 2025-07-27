@@ -13,10 +13,14 @@ import { assessIdeaQuality, generateProjectBrief, generateTaskSuggestions } from
 import { createProjectWithWorkflow } from "./services/projectCreation";
 import { projectOrchestrationService } from "./services/projectOrchestration";
 import { insertFeedbackReportSchema } from "@shared/schema";
+import userProfileRoutes from './routes/userProfile';
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
   await setupAuth(app);
+
+  // Register sub-routers
+  app.use('/api', userProfileRoutes);
 
   // Auth routes
   app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
@@ -504,6 +508,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         expectedOutcomes: expectedOutcome ? [expectedOutcome] : undefined,
         aiAssessment: assessment,
       });
+      
+      // Ensure user profile exists after first idea submission
+      await storage.ensureUserProfile(userId);
       
       res.json({ 
         ideaObjective: workflowResult.ideaObjective,
