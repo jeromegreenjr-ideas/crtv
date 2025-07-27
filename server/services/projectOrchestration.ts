@@ -212,13 +212,70 @@ const TASK_TEMPLATES = {
 
 export class ProjectOrchestrationService {
   /**
+   * Main entry point: Submit an idea/objective and create full project workflow
+   * This is the orchestration trigger that transforms ideas into trackable workflows
+   */
+  async submitIdeaAndCreateProjectFlow(ideaObjectiveData: {
+    title: string;
+    description: string;
+    type: "idea" | "objective";
+    submittedById: string;
+    targetAudience?: string;
+    budget?: string;
+    expectedOutcomes?: string[];
+    aiAssessment?: any;
+  }): Promise<{
+    ideaObjective: IdeaObjective;
+    projects: any[];
+    totalCheckpoints: number;
+    totalTasks: number;
+  }> {
+    // 1. Create the IdeaObjective
+    const ideaObjective = await storageV2.createIdeaObjective({
+      ...ideaObjectiveData,
+      status: "submitted",
+      qualityScore: ideaObjectiveData.aiAssessment?.overallScore || null,
+      feasibilityScore: ideaObjectiveData.aiAssessment?.feasibilityScore || null,
+      innovationScore: ideaObjectiveData.aiAssessment?.innovationScore || null,
+      marketPotential: ideaObjectiveData.aiAssessment?.marketPotential || null,
+      overallScore: ideaObjectiveData.aiAssessment?.overallScore || null,
+      aiAssessment: ideaObjectiveData.aiAssessment ? JSON.stringify(ideaObjectiveData.aiAssessment) : null,
+    });
+
+    // 2. Automatically create the 5-stage project workflow
+    const { projects, checkpointCount, taskCount } = await this.createProjectWorkflow(ideaObjective.id);
+
+    // 3. Update IdeaObjective status to approved (since workflow is created)
+    await storageV2.updateIdeaObjective(ideaObjective.id, {
+      status: "approved",
+      approvedAt: new Date(),
+      currentStage: 1,
+    });
+
+    return {
+      ideaObjective,
+      projects,
+      totalCheckpoints: checkpointCount,
+      totalTasks: taskCount,
+    };
+  }
+
+  /**
    * Creates the complete 5-stage project structure when an idea/objective is approved
    */
-  async createProjectWorkflow(ideaObjectiveId: number, directorId?: string, projectManagerId?: string): Promise<void> {
+  async createProjectWorkflow(ideaObjectiveId: number, directorId?: string, projectManagerId?: string): Promise<{
+    projects: any[];
+    checkpointCount: number;
+    taskCount: number;
+  }> {
     const ideaObjective = await storageV2.getIdeaObjective(ideaObjectiveId);
     if (!ideaObjective) {
       throw new Error("Idea/Objective not found");
     }
+
+    const createdProjects = [];
+    let totalCheckpoints = 0;
+    let totalTasks = 0;
 
     // Create 5 projects (one for each stage)
     for (const stageConfig of WORKFLOW_STAGES) {
@@ -235,6 +292,8 @@ export class ProjectOrchestrationService {
         kpis: this.generateKPIsForStage(stageConfig.stage),
       });
 
+      createdProjects.push(project);
+
       // Create checkpoints for this project/stage
       for (let i = 0; i < stageConfig.checkpoints.length; i++) {
         const checkpointConfig = stageConfig.checkpoints[i];
@@ -249,8 +308,11 @@ export class ProjectOrchestrationService {
           acceptanceCriteria: this.generateAcceptanceCriteria(checkpointConfig.title),
         });
 
+        totalCheckpoints++;
+
         // Create task templates for this checkpoint
-        await this.createTasksForCheckpoint(checkpoint.id, project.id, checkpointConfig.title);
+        const tasksCreated = await this.createTasksForCheckpoint(checkpoint.id, project.id, checkpointConfig.title);
+        totalTasks += tasksCreated;
       }
 
       // Tag the director and PM to the project
@@ -277,12 +339,18 @@ export class ProjectOrchestrationService {
     await storageV2.updateIdeaObjective(ideaObjectiveId, {
       status: "in_development",
     });
+
+    return {
+      projects: createdProjects,
+      checkpointCount: totalCheckpoints,
+      taskCount: totalTasks,
+    };
   }
 
   /**
    * Creates tasks for a checkpoint based on templates
    */
-  private async createTasksForCheckpoint(checkpointId: number, projectId: number, checkpointTitle: string): Promise<void> {
+  private async createTasksForCheckpoint(checkpointId: number, projectId: number, checkpointTitle: string): Promise<number> {
     const templates = TASK_TEMPLATES[checkpointTitle as keyof typeof TASK_TEMPLATES] || [];
     
     for (let i = 0; i < templates.length; i++) {
@@ -300,6 +368,31 @@ export class ProjectOrchestrationService {
         deliverables: "",
       });
     }
+
+    // Always create at least 3 tasks per checkpoint if none from templates
+    if (templates.length === 0) {
+      const defaultTasks = [
+        { title: `Research and planning for ${checkpointTitle}`, priority: "high" },
+        { title: `Implementation of ${checkpointTitle}`, priority: "medium" },
+        { title: `Review and validation of ${checkpointTitle}`, priority: "medium" },
+      ];
+
+      for (const task of defaultTasks) {
+        await storageV2.createTask({
+          checkpointId,
+          projectId,
+          title: task.title,
+          description: `Task for checkpoint: ${checkpointTitle}`,
+          status: "pending",
+          priority: task.priority as any,
+          estimatedHours: 4,
+          deliverables: "",
+        });
+      }
+      return defaultTasks.length;
+    }
+
+    return templates.length;
   }
 
   /**

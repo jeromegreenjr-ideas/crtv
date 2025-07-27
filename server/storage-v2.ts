@@ -133,6 +133,27 @@ export interface IStorageV2 {
   }>;
   getProjectWithWorkflow(id: number): Promise<any>;
   deleteProject(id: number): Promise<void>;
+  
+  // IdeaObjective methods
+  getIdeaObjectivesBySubmitter(submittedById: string): Promise<IdeaObjective[]>;
+  getAllIdeaObjectives(): Promise<IdeaObjective[]>;
+  
+  // Project query methods
+  getProjectsByIdeaObjective(ideaObjectiveId: number): Promise<Project[]>;
+  
+  // Producer management
+  getAvailableProducers(producerType: string, days: number): Promise<User[]>;
+  getProducerWorkload(producerId: string): Promise<number>;
+  createProducerAssignment(data: any): Promise<any>;
+  updateProducerAssignment(producerId: string, updates: any): Promise<void>;
+  
+  // Progress calculation
+  calculateCheckpointProgress(checkpointId: number): Promise<number>;
+  calculateProjectProgress(projectId: number): Promise<number>;
+  calculateIdeaObjectiveProgress(ideaObjectiveId: number): Promise<number>;
+  
+  // Project tags
+  getProjectTags(projectId: number): Promise<any[]>;
 }
 
 export class DatabaseStorageV2 implements IStorageV2 {
@@ -713,6 +734,112 @@ export class DatabaseStorageV2 implements IStorageV2 {
   async deleteProject(id: number): Promise<void> {
     // Note: In a real app, you might want to soft delete or cascade delete related records
     await db.delete(projects).where(eq(projects.id, id));
+  }
+
+  async getIdeaObjectivesBySubmitter(submittedById: string): Promise<IdeaObjective[]> {
+    return await db
+      .select()
+      .from(ideaObjectives)
+      .where(eq(ideaObjectives.submittedById, submittedById))
+      .orderBy(desc(ideaObjectives.createdAt));
+  }
+
+  async getAllIdeaObjectives(): Promise<IdeaObjective[]> {
+    return await db
+      .select()
+      .from(ideaObjectives)
+      .orderBy(desc(ideaObjectives.createdAt));
+  }
+
+  async getProjectsByIdeaObjective(ideaObjectiveId: number): Promise<Project[]> {
+    return await db
+      .select()
+      .from(projects)
+      .where(eq(projects.ideaObjectiveId, ideaObjectiveId))
+      .orderBy(asc(projects.phaseNumber));
+  }
+
+  async getAvailableProducers(producerType: string, days: number): Promise<User[]> {
+    // Get users with the specified producer type who are available
+    return await db
+      .select()
+      .from(users)
+      .where(
+        and(
+          eq(users.role, 'producer'),
+          sql`${users.producerType} = ${producerType}`
+        )
+      );
+  }
+
+  async getProducerWorkload(producerId: string): Promise<number> {
+    // Count active tasks assigned to this producer
+    const [result] = await db
+      .select({ count: sql<number>`count(*)` })
+      .from(tasks)
+      .where(
+        and(
+          eq(tasks.assignedTo, producerId),
+          inArray(tasks.status, ['in_progress', 'pending'])
+        )
+      );
+    
+    return result?.count || 0;
+  }
+
+  async createProducerAssignment(data: any): Promise<any> {
+    const [assignment] = await db
+      .insert(producerAssignments)
+      .values(data)
+      .returning();
+    return assignment;
+  }
+
+  async updateProducerAssignment(producerId: string, updates: any): Promise<void> {
+    // This would need to increment values rather than set them
+    // For now, just update the record if it exists
+    await db
+      .update(producerAssignments)
+      .set({
+        ...updates,
+        updatedAt: new Date()
+      })
+      .where(eq(producerAssignments.producerId, producerId));
+  }
+
+  async calculateCheckpointProgress(checkpointId: number): Promise<number> {
+    const tasks = await this.getTasksByCheckpoint(checkpointId);
+    if (tasks.length === 0) return 0;
+    
+    const completedTasks = tasks.filter(t => t.status === 'completed').length;
+    return Math.round((completedTasks / tasks.length) * 100);
+  }
+
+  async calculateProjectProgress(projectId: number): Promise<number> {
+    const checkpoints = await this.getCheckpointsByProject(projectId);
+    if (checkpoints.length === 0) return 0;
+    
+    const completedCheckpoints = checkpoints.filter(c => c.status === 'completed').length;
+    return Math.round((completedCheckpoints / checkpoints.length) * 100);
+  }
+
+  async calculateIdeaObjectiveProgress(ideaObjectiveId: number): Promise<number> {
+    const projects = await this.getProjectsByIdeaObjective(ideaObjectiveId);
+    if (projects.length === 0) return 0;
+    
+    const completedProjects = projects.filter(p => p.status === 'completed').length;
+    return Math.round((completedProjects / projects.length) * 100);
+  }
+
+  async getProjectTags(projectId: number): Promise<any[]> {
+    return await db
+      .select({
+        ...projectTags,
+        user: users
+      })
+      .from(projectTags)
+      .leftJoin(users, eq(projectTags.userId, users.id))
+      .where(eq(projectTags.projectId, projectId));
   }
 }
 

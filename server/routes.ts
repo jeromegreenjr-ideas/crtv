@@ -11,6 +11,7 @@ import {
 } from "@shared/schema";
 import { assessIdeaQuality, generateProjectBrief, generateTaskSuggestions } from "./services/openai";
 import { createProjectWithWorkflow } from "./services/projectCreation";
+import { projectOrchestrationService } from "./services/projectOrchestration";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -456,66 +457,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: "Missing required fields" });
       }
       
-      // Create project with automatic phase categorization
-      // Create idea objective first, then project based on it
-      const ideaObjectiveData = {
+      // Use the orchestration service to create the complete workflow
+      const workflowResult = await projectOrchestrationService.submitIdeaAndCreateProjectFlow({
         title,
         description,
         type: type as "idea" | "objective",
         submittedById: userId,
-        status: "submitted" as const,
         targetAudience,
         budget,
-        expectedOutcomes: expectedOutcome ? [expectedOutcome] : null,
-        aiAssessment: assessment ? JSON.stringify(assessment) : null,
-        qualityScore: assessment?.overallScore || 5,
-      };
-      
-      const ideaObjective = await storage.createIdeaObjective(ideaObjectiveData);
-      
-      // Create project phase based on the idea objective
-      const projectData = {
-        ideaObjectiveId: ideaObjective.id,
-        phaseNumber: 1,
-        phaseTitle: `${title} - Phase 1`,
-        stage: "idea_inception" as const,
-        description: description,
-        status: "not_started" as const
-      };
-      
-      const project = await storage.createProject(projectData);
-      
-      // Create automatic tasks based on phase breakdown
-      if (assessment?.phaseBreakdown) {
-        const phaseTasks = assessment.phaseBreakdown[assessment.suggestedPhase] || [];
-        
-        // Create tasks with proper checkpoint assignment
-        // First create a default checkpoint for this project
-        const checkpoint = await storage.createCheckpoint({
-          projectId: project.id,
-          title: "Initial Tasks",
-          description: "Initial tasks for this project phase",
-          order: 1
-        });
-
-        for (const taskTitle of phaseTasks) {
-          await storage.createTask({
-            title: taskTitle,
-            description: `Generated task for project phase`,
-            projectId: project.id,
-            checkpointId: checkpoint.id,
-            status: "pending",
-            priority: "medium",
-            assignedBy: userId
-          });
-        }
-      }
+        expectedOutcomes: expectedOutcome ? [expectedOutcome] : undefined,
+        aiAssessment: assessment,
+      });
       
       res.json({ 
-        project, 
-        message: "Successfully submitted and organized into project phases",
-        phase: assessment?.suggestedPhase || "design",
-        tasksCreated: assessment?.phaseBreakdown?.[assessment.suggestedPhase]?.length || 0
+        ideaObjective: workflowResult.ideaObjective,
+        message: "Successfully submitted and created complete 5-stage project workflow",
+        projectsCreated: workflowResult.projects.length,
+        totalCheckpoints: workflowResult.totalCheckpoints,
+        totalTasks: workflowResult.totalTasks,
       });
     } catch (error) {
       console.error("Error submitting stakeholder idea/objective:", error);
@@ -587,6 +546,121 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching enhanced tasks:", error);
       res.status(500).json({ message: "Failed to fetch enhanced tasks" });
+    }
+  });
+
+  // Project Board endpoints for real-time workflow viewing
+  app.get('/api/project-board/idea-objective/:id', isAuthenticated, async (req, res) => {
+    try {
+      const ideaObjectiveId = parseInt(req.params.id);
+      // Get the project board view data
+      const ideaObjective = await storage.getIdeaObjective(ideaObjectiveId);
+      if (!ideaObjective) {
+        return res.status(404).json({ message: "Idea/Objective not found" });
+      }
+
+      const projects = await storage.getProjectsByIdeaObjective(ideaObjectiveId);
+      const projectsWithDetails = [];
+
+      for (const project of projects) {
+        const checkpoints = await storage.getCheckpointsByProject(project.id);
+        const tasks = await storage.getTasksByProject(project.id);
+        const tags = await storage.getProjectTags(project.id);
+
+        projectsWithDetails.push({
+          ...project,
+          checkpoints: checkpoints.map(cp => ({
+            ...cp,
+            tasks: tasks.filter(t => t.checkpointId === cp.id),
+          })),
+          tags,
+          taskCount: tasks.length,
+          completedTaskCount: tasks.filter(t => t.status === "completed").length,
+        });
+      }
+
+      const boardData = {
+        ideaObjective,
+        projects: projectsWithDetails,
+        overallProgress: ideaObjective.completionPercentage || 0,
+        currentStage: ideaObjective.currentStage || 1,
+      };
+      res.json(boardData);
+    } catch (error) {
+      console.error("Error fetching project board view:", error);
+      res.status(500).json({ message: "Failed to fetch project board view" });
+    }
+  });
+
+  // Get all idea objectives for a user
+  app.get('/api/idea-objectives', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      let ideaObjectives;
+      if (user?.role === 'stakeholder') {
+        // Stakeholders see only their own submissions
+        ideaObjectives = await storage.getIdeaObjectivesBySubmitter(userId);
+      } else {
+        // Other roles see all idea objectives
+        ideaObjectives = await storage.getAllIdeaObjectives();
+      }
+      
+      res.json(ideaObjectives);
+    } catch (error) {
+      console.error("Error fetching idea objectives:", error);
+      res.status(500).json({ message: "Failed to fetch idea objectives" });
+    }
+  });
+
+  // Update task status with progress rollup
+  app.patch('/api/tasks/:id/status', isAuthenticated, async (req: any, res) => {
+    try {
+      const taskId = parseInt(req.params.id);
+      const { status } = req.body;
+      
+      if (!status || !['pending', 'in_progress', 'completed', 'blocked'].includes(status)) {
+        return res.status(400).json({ message: "Invalid status" });
+      }
+      
+      // Update task status
+      await storage.updateTask(taskId, { status });
+      
+      // Roll up progress through the hierarchy
+      const task = await storage.getTask(taskId);
+      if (task) {
+        // Update checkpoint progress
+        const checkpointProgress = await storage.calculateCheckpointProgress(task.checkpointId);
+        await storage.updateCheckpoint(task.checkpointId, {
+          completionPercentage: checkpointProgress,
+          status: checkpointProgress === 100 ? "completed" : checkpointProgress > 0 ? "in_progress" : "pending",
+        });
+
+        // Update project progress
+        const projectProgress = await storage.calculateProjectProgress(task.projectId);
+        await storage.updateProject(task.projectId, {
+          completionPercentage: projectProgress,
+          status: projectProgress === 100 ? "completed" : projectProgress > 0 ? "in_progress" : "not_started",
+        });
+
+        // Update idea objective progress
+        const project = await storage.getProject(task.projectId);
+        if (project) {
+          const ideaProgress = await storage.calculateIdeaObjectiveProgress(project.ideaObjectiveId);
+          const currentStage = Math.ceil((ideaProgress / 100) * 5) || 1;
+          await storage.updateIdeaObjective(project.ideaObjectiveId, {
+            currentStage,
+            completionPercentage: ideaProgress,
+            status: ideaProgress === 100 ? "completed" : "in_development",
+          });
+        }
+      }
+      
+      res.json({ message: "Task status updated and progress rolled up successfully" });
+    } catch (error) {
+      console.error("Error updating task status:", error);
+      res.status(500).json({ message: "Failed to update task status" });
     }
   });
 

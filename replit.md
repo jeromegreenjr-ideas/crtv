@@ -10,6 +10,16 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+**July 27, 2025 - Real-time Workflow Transformation Implementation**
+- Implemented comprehensive submitIdeaAndCreateProjectFlow() orchestration trigger
+- Automated creation of 5-stage project workflows from submitted ideas/objectives
+- Each stage automatically generates 3-5 checkpoints and seeded tasks
+- Added real-time project board API endpoints for workflow visualization
+- Implemented complete progress rollup system (tasks → checkpoints → projects → ideas)
+- Created getProjectBoardView endpoint for aggregated project data
+- Added task status updates with automatic progress cascading
+- Enhanced storage layer with progress calculation methods
+
 **July 27, 2025 - Major Backend Transformation**
 - Complete schema redesign to support 5-stage CRTV workflow
 - Separated ideas/objectives from project execution phases
