@@ -1,0 +1,108 @@
+
+# 🧭 CRTV Studio – Mini Sprint: User Profile System
+
+## 🎯 Objective
+Build a profile system accessed via the user’s avatar/profile button that enables each user to define their skills, abilities, theme preference, and displays their current role-based level. This profile will enrich project/team matchmaking, inform HR performance evaluations, and enhance user self-awareness.
+
+---
+
+## 🧱 BACKEND SPRINT
+
+### ✅ 1. Schema: `UserProfile` Table
+
+| Field            | Type          | Description                                  |
+|------------------|---------------|----------------------------------------------|
+| `user_id`        | FK            | Linked to `User` table                       |
+| `profile_image`  | Text (URL)    | Path to uploaded profile picture             |
+| `skills`         | Text[]        | Array of skills added by the user            |
+| `abilities`      | Text[]        | Array of core competencies/self-assessments  |
+| `mode_pref`      | ENUM          | Theme: `light` or `dark`                     |
+| `level`          | Integer       | User level (tier or rating)                  |
+| `created_at`     | Timestamp     | Auto-generated on profile creation           |
+| `updated_at`     | Timestamp     | Auto-updated on profile edit                 |
+
+---
+
+### ✅ 2. API Endpoints
+
+- `POST /user-profile`  
+  Create a new profile (triggered after first idea submission or manually)
+
+- `GET /user-profile/:id`  
+  Fetch profile data for rendering
+
+- `PATCH /user-profile/:id`  
+  Update image, skills, abilities, theme, level
+
+---
+
+### ✅ 3. Backend Logic & Workflow Trigger
+
+**Trigger Point: After First Idea or Objective Submission**
+- If `UserProfile` does not exist:
+  - Automatically create a record using the user’s ID
+  - Pre-fill with `mode_pref: light` and `level: 1`
+  - Prompt the user to “complete your profile to help us build your team”
+
+**Alternative: Onboarding Setup Flow**
+- Add profile creation as a follow-up step after user role selection
+- Allow users to begin adding skills + preferences before submitting ideas
+
+---
+
+## 🎨 FRONT-END SPRINT
+
+### ✅ Page: `ProfilePage.tsx`
+
+- Full-page route accessible via profile button
+- Modular layout:
+  - `ProfileHeader` (photo + name + role badge)
+  - `SkillEditor` (add/edit/remove skill tags)
+  - `AbilitiesSection` (text list or proficiency meters)
+  - `ThemeToggle` (light/dark switch)
+  - `LevelDisplay` (auto-pulled based on HR score or default role tier)
+
+---
+
+### 🔧 Supporting Components
+
+- `ProfileImageUploader.tsx`  
+  Drag/drop uploader or avatar click → backend update
+
+- `SkillEditor.tsx`  
+  Chip-based tag input with backend PATCH on update
+
+- `ThemeToggle.tsx`  
+  Local UI toggle → sync with `mode_pref` via API
+
+- `UserLevelBadge.tsx`  
+  Fetches level (1–5) and role, styles badge accordingly
+
+---
+
+## 🧠 Design & UX Notes
+
+- **Access Point**: Top-right avatar icon → opens `ProfilePage.tsx`
+- **Role-Context Awareness**:
+  - Director/PMs: emphasize leadership badges and communication skills
+  - Producers: emphasize creative, technical, or execution skills
+- **Responsive Design**: Profile sections should stack vertically on mobile and expand in cards on desktop
+
+---
+
+## 🛠 Integration Checklist
+
+- [ ] Backend: Schema + Trigger after first idea
+- [ ] API routes (GET, POST, PATCH)
+- [ ] Frontend: Profile page layout + editable fields
+- [ ] Navigation: Profile access via user icon
+- [ ] Onboarding: Optional step post-role-selection or post-idea submission
+
+---
+
+## 📤 Final Deliverables
+
+- Working profile page for all user types
+- Database entries for profile metadata
+- Ability to view/edit/update profile anytime
+- Mobile + desktop responsive layout
