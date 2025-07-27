@@ -10,6 +10,18 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+**January 27, 2025 - Project Board and Reporting Pages Fix**
+- Fixed critical TypeScript errors in my-ideas.tsx by adding proper type annotations
+- Resolved missing storage methods causing API route failures:
+  - Added getCheckpointsByProject() to retrieve checkpoints for a project
+  - Added getTasksByProject() to fetch all tasks associated with a project
+  - Fixed getProjectStages API to use getCheckpoints method
+  - Fixed getObjectives API to correctly fetch idea objectives
+  - Fixed enhanced-tasks API to properly enhance task data with checkpoint and assignee info
+- Resolved imports in storage-v2.ts by adding inArray, asc, and sql from drizzle-orm
+- Fixed authentication issues for testing with role-switch functionality
+- All project board and idea management pages now function correctly
+
 **January 21, 2025 - Mobile-First Navigation & Role-Based Dashboard Implementation**
 - Implemented mobile-first bottom navigation component with role-aware tabs
 - Created responsive AppLayout supporting both mobile and desktop layouts

@@ -298,7 +298,7 @@ export default function MyIdeas() {
   const [selectedProject, setSelectedProject] = useState<any>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
 
-  const { data: projects = [], isLoading } = useQuery({
+  const { data: projects = [], isLoading } = useQuery<any[]>({
     queryKey: ["/api/projects", { search: searchQuery }],
     enabled: !!user,
   });

@@ -40,7 +40,7 @@ import {
   type InsertProducerLevel,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, and, or, desc, ilike, gte, lte, isNull, ne } from "drizzle-orm";
+import { eq, and, or, desc, ilike, gte, lte, isNull, ne, inArray, asc, sql } from "drizzle-orm";
 
 // Enhanced storage interface for CRTV workflow
 export interface IStorageV2 {
@@ -146,6 +146,8 @@ export interface IStorageV2 {
   
   // Project query methods
   getProjectsByIdeaObjective(ideaObjectiveId: number): Promise<Project[]>;
+  getCheckpointsByProject(projectId: number): Promise<Checkpoint[]>;
+  getTasksByProject(projectId: number): Promise<Task[]>;
   
   // Producer management
   getAvailableProducers(producerType: string, days: number): Promise<User[]>;
@@ -779,6 +781,27 @@ export class DatabaseStorageV2 implements IStorageV2 {
       .from(projects)
       .where(eq(projects.ideaObjectiveId, ideaObjectiveId))
       .orderBy(asc(projects.phaseNumber));
+  }
+
+  async getCheckpointsByProject(projectId: number): Promise<Checkpoint[]> {
+    return await db
+      .select()
+      .from(checkpoints)
+      .where(eq(checkpoints.projectId, projectId))
+      .orderBy(checkpoints.order);
+  }
+
+  async getTasksByProject(projectId: number): Promise<Task[]> {
+    const projectCheckpoints = await this.getCheckpointsByProject(projectId);
+    const checkpointIds = projectCheckpoints.map(cp => cp.id);
+    
+    if (checkpointIds.length === 0) return [];
+    
+    return await db
+      .select()
+      .from(tasks)
+      .where(inArray(tasks.checkpointId, checkpointIds))
+      .orderBy(tasks.priority, tasks.createdAt);
   }
 
   async getAvailableProducers(producerType: string, days: number): Promise<User[]> {

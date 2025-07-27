@@ -5,12 +5,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
+import type { User } from "@shared/schema";
 
 export default function TestRoleSwitch() {
   const [isUpdating, setIsUpdating] = useState(false);
   const { toast } = useToast();
   
-  const { data: user, refetch } = useQuery({
+  const { data: user, refetch } = useQuery<User>({
     queryKey: ["/api/auth/user"],
   });
 

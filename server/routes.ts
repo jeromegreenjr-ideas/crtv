@@ -553,7 +553,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Enhanced task routes for comprehensive workflow
   app.get('/api/projects/:id/stages', isAuthenticated, async (req, res) => {
     try {
-      const stages = await storage.getProjectStages(parseInt(req.params.id));
+      // Get checkpoints for the project (stages)
+      const stages = await storage.getCheckpoints(parseInt(req.params.id));
       res.json(stages);
     } catch (error) {
       console.error("Error fetching project stages:", error);
@@ -563,8 +564,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get('/api/projects/:id/objectives', isAuthenticated, async (req, res) => {
     try {
-      const objectives = await storage.getObjectives(parseInt(req.params.id));
-      res.json(objectives);
+      // Get the project to find its idea objective
+      const project = await storage.getProject(parseInt(req.params.id));
+      if (!project) {
+        return res.status(404).json({ message: "Project not found" });
+      }
+      const ideaObjective = await storage.getIdeaObjective(project.ideaObjectiveId);
+      res.json(ideaObjective);
     } catch (error) {
       console.error("Error fetching project objectives:", error);
       res.status(500).json({ message: "Failed to fetch project objectives" });
@@ -573,12 +579,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.get('/api/projects/:id/enhanced-tasks', isAuthenticated, async (req, res) => {
     try {
-      const { stageId } = req.query;
-      const tasks = await storage.getEnhancedTasks(
-        parseInt(req.params.id),
-        stageId ? parseInt(stageId as string) : undefined
-      );
-      res.json(tasks);
+      const projectId = parseInt(req.params.id);
+      // Get all tasks for the project with checkpoint and assignee details
+      const tasks = await storage.getTasksByProject(projectId);
+      
+      // Enhance tasks with additional information
+      const enhancedTasks = await Promise.all(tasks.map(async (task) => {
+        const checkpoint = task.checkpointId ? await storage.getCheckpoint(task.checkpointId) : null;
+        const assignee = task.assignedTo ? await storage.getUser(task.assignedTo) : null;
+        
+        return {
+          ...task,
+          checkpoint,
+          assignee,
+        };
+      }));
+      
+      res.json(enhancedTasks);
     } catch (error) {
       console.error("Error fetching enhanced tasks:", error);
       res.status(500).json({ message: "Failed to fetch enhanced tasks" });
