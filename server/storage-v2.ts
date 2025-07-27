@@ -1,0 +1,635 @@
+import {
+  users,
+  ideaObjectives,
+  projects,
+  checkpoints,
+  projectTags,
+  tasks,
+  taskTemplates,
+  producerAssignments,
+  comments,
+  onboardingProgress,
+  notifications,
+  type User,
+  type UpsertUser,
+  type IdeaObjective,
+  type InsertIdeaObjective,
+  type Project,
+  type InsertProject,
+  type Checkpoint,
+  type InsertCheckpoint,
+  type ProjectTag,
+  type InsertProjectTag,
+  type Task,
+  type InsertTask,
+  type TaskTemplate,
+  type InsertTaskTemplate,
+  type ProducerAssignment,
+  type InsertProducerAssignment,
+  type Comment,
+  type InsertComment,
+  type OnboardingProgress,
+  type InsertOnboardingProgress,
+  type Notification,
+  type InsertNotification,
+} from "@shared/schema";
+import { db } from "./db";
+import { eq, and, or, desc, ilike, gte, lte, isNull, ne } from "drizzle-orm";
+
+// Enhanced storage interface for CRTV workflow
+export interface IStorageV2 {
+  // User operations
+  getUser(id: string): Promise<User | undefined>;
+  upsertUser(user: UpsertUser): Promise<User>;
+  getUsersByRole(role: string): Promise<User[]>;
+  getAvailableProducers(producerType?: string, minRating?: number): Promise<User[]>;
+  
+  // Idea/Objective operations
+  getIdeaObjectives(filters?: {
+    submittedById?: string;
+    status?: string;
+    type?: string;
+  }): Promise<IdeaObjective[]>;
+  getIdeaObjective(id: number): Promise<IdeaObjective | undefined>;
+  createIdeaObjective(ideaObjective: InsertIdeaObjective): Promise<IdeaObjective>;
+  updateIdeaObjective(id: number, ideaObjective: Partial<InsertIdeaObjective>): Promise<IdeaObjective>;
+  
+  // Project operations (now represents phases)
+  getProjects(ideaObjectiveId?: number): Promise<Project[]>;
+  getProject(id: number): Promise<Project | undefined>;
+  createProject(project: InsertProject): Promise<Project>;
+  updateProject(id: number, project: Partial<InsertProject>): Promise<Project>;
+  getProjectsByUser(userId: string, role?: string): Promise<Project[]>;
+  
+  // Checkpoint operations
+  getCheckpoints(projectId: number): Promise<Checkpoint[]>;
+  getCheckpoint(id: number): Promise<Checkpoint | undefined>;
+  createCheckpoint(checkpoint: InsertCheckpoint): Promise<Checkpoint>;
+  updateCheckpoint(id: number, checkpoint: Partial<InsertCheckpoint>): Promise<Checkpoint>;
+  
+  // Project Tag operations
+  getProjectTags(projectId: number): Promise<ProjectTag[]>;
+  createProjectTag(tag: InsertProjectTag): Promise<ProjectTag>;
+  removeProjectTag(id: number): Promise<void>;
+  getUserProjectTags(userId: string): Promise<ProjectTag[]>;
+  
+  // Task operations
+  getTasks(filters?: {
+    checkpointId?: number;
+    projectId?: number;
+    assignedTo?: string;
+    status?: string;
+  }): Promise<Task[]>;
+  getTask(id: number): Promise<Task | undefined>;
+  createTask(task: InsertTask): Promise<Task>;
+  updateTask(id: number, task: Partial<InsertTask>): Promise<Task>;
+  deleteTask(id: number): Promise<void>;
+  
+  // Task Template operations
+  getTaskTemplates(stage?: string, isActive?: boolean): Promise<TaskTemplate[]>;
+  createTaskTemplate(template: InsertTaskTemplate): Promise<TaskTemplate>;
+  updateTaskTemplate(id: number, template: Partial<InsertTaskTemplate>): Promise<TaskTemplate>;
+  
+  // Producer Assignment operations
+  getProducerAssignments(producerId: string): Promise<ProducerAssignment[]>;
+  createProducerAssignment(assignment: InsertProducerAssignment): Promise<ProducerAssignment>;
+  updateProducerAssignment(id: number, assignment: Partial<InsertProducerAssignment>): Promise<ProducerAssignment>;
+  getProducerWorkload(producerId: string): Promise<number>;
+  
+  // Comment operations
+  getComments(filters?: {
+    projectId?: number;
+    taskId?: number;
+  }): Promise<Comment[]>;
+  createComment(comment: InsertComment): Promise<Comment>;
+  
+  // Notification operations
+  getNotifications(userId: string, isRead?: boolean): Promise<Notification[]>;
+  createNotification(notification: InsertNotification): Promise<Notification>;
+  markNotificationAsRead(id: number): Promise<void>;
+  
+  // Workflow operations
+  getIdeaObjectiveWithFullWorkflow(id: number): Promise<{
+    ideaObjective: IdeaObjective;
+    projects: Project[];
+    checkpoints: Checkpoint[];
+    tasks: Task[];
+    tags: ProjectTag[];
+  } | undefined>;
+  
+  // Status rollup operations
+  calculateCheckpointProgress(checkpointId: number): Promise<number>;
+  calculateProjectProgress(projectId: number): Promise<number>;
+  calculateIdeaObjectiveProgress(ideaObjectiveId: number): Promise<number>;
+}
+
+export class DatabaseStorageV2 implements IStorageV2 {
+  // User operations
+  async getUser(id: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
+  }
+
+  async upsertUser(userData: UpsertUser): Promise<User> {
+    const [user] = await db
+      .insert(users)
+      .values(userData)
+      .onConflictDoUpdate({
+        target: users.id,
+        set: {
+          ...userData,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return user;
+  }
+
+  async getUsersByRole(role: string): Promise<User[]> {
+    return await db
+      .select()
+      .from(users)
+      .where(eq(users.role, role as any))
+      .orderBy(desc(users.createdAt));
+  }
+
+  async getAvailableProducers(producerType?: string, minRating: number = 5): Promise<User[]> {
+    let query = db
+      .select()
+      .from(users)
+      .where(
+        and(
+          eq(users.role, "producer"),
+          eq(users.availability, true),
+          gte(users.performanceRating, minRating)
+        )
+      );
+
+    if (producerType) {
+      query = query.where(eq(users.producerType, producerType as any));
+    }
+
+    return await query.orderBy(desc(users.performanceRating));
+  }
+
+  // Idea/Objective operations
+  async getIdeaObjectives(filters?: {
+    submittedById?: string;
+    status?: string;
+    type?: string;
+  }): Promise<IdeaObjective[]> {
+    let query = db.select().from(ideaObjectives);
+
+    if (filters) {
+      const conditions = [];
+      if (filters.submittedById) {
+        conditions.push(eq(ideaObjectives.submittedById, filters.submittedById));
+      }
+      if (filters.status) {
+        conditions.push(eq(ideaObjectives.status, filters.status as any));
+      }
+      if (filters.type) {
+        conditions.push(eq(ideaObjectives.type, filters.type as any));
+      }
+      if (conditions.length > 0) {
+        query = query.where(and(...conditions));
+      }
+    }
+
+    return await query.orderBy(desc(ideaObjectives.createdAt));
+  }
+
+  async getIdeaObjective(id: number): Promise<IdeaObjective | undefined> {
+    const [ideaObjective] = await db
+      .select()
+      .from(ideaObjectives)
+      .where(eq(ideaObjectives.id, id));
+    return ideaObjective;
+  }
+
+  async createIdeaObjective(ideaObjective: InsertIdeaObjective): Promise<IdeaObjective> {
+    const [newIdeaObjective] = await db
+      .insert(ideaObjectives)
+      .values(ideaObjective)
+      .returning();
+    return newIdeaObjective;
+  }
+
+  async updateIdeaObjective(id: number, ideaObjective: Partial<InsertIdeaObjective>): Promise<IdeaObjective> {
+    const [updated] = await db
+      .update(ideaObjectives)
+      .set({ ...ideaObjective, updatedAt: new Date() })
+      .where(eq(ideaObjectives.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Project operations
+  async getProjects(ideaObjectiveId?: number): Promise<Project[]> {
+    if (ideaObjectiveId) {
+      return await db
+        .select()
+        .from(projects)
+        .where(eq(projects.ideaObjectiveId, ideaObjectiveId))
+        .orderBy(projects.phaseNumber);
+    }
+    return await db
+      .select()
+      .from(projects)
+      .orderBy(desc(projects.createdAt));
+  }
+
+  async getProject(id: number): Promise<Project | undefined> {
+    const [project] = await db
+      .select()
+      .from(projects)
+      .where(eq(projects.id, id));
+    return project;
+  }
+
+  async createProject(project: InsertProject): Promise<Project> {
+    const [newProject] = await db
+      .insert(projects)
+      .values(project)
+      .returning();
+    return newProject;
+  }
+
+  async updateProject(id: number, project: Partial<InsertProject>): Promise<Project> {
+    const [updated] = await db
+      .update(projects)
+      .set({ ...project, updatedAt: new Date() })
+      .where(eq(projects.id, id))
+      .returning();
+    return updated;
+  }
+
+  async getProjectsByUser(userId: string, role?: string): Promise<Project[]> {
+    if (role === "director") {
+      return await db
+        .select()
+        .from(projects)
+        .where(eq(projects.directorId, userId))
+        .orderBy(desc(projects.createdAt));
+    } else if (role === "project_manager") {
+      return await db
+        .select()
+        .from(projects)
+        .where(eq(projects.projectManagerId, userId))
+        .orderBy(desc(projects.createdAt));
+    } else {
+      // Get projects through project tags
+      const tags = await db
+        .select()
+        .from(projectTags)
+        .where(eq(projectTags.userId, userId));
+      
+      const projectIds = [...new Set(tags.map(tag => tag.projectId))];
+      
+      if (projectIds.length === 0) return [];
+      
+      return await db
+        .select()
+        .from(projects)
+        .where(or(...projectIds.map(id => eq(projects.id, id))))
+        .orderBy(desc(projects.createdAt));
+    }
+  }
+
+  // Checkpoint operations
+  async getCheckpoints(projectId: number): Promise<Checkpoint[]> {
+    return await db
+      .select()
+      .from(checkpoints)
+      .where(eq(checkpoints.projectId, projectId))
+      .orderBy(checkpoints.order);
+  }
+
+  async getCheckpoint(id: number): Promise<Checkpoint | undefined> {
+    const [checkpoint] = await db
+      .select()
+      .from(checkpoints)
+      .where(eq(checkpoints.id, id));
+    return checkpoint;
+  }
+
+  async createCheckpoint(checkpoint: InsertCheckpoint): Promise<Checkpoint> {
+    const [newCheckpoint] = await db
+      .insert(checkpoints)
+      .values(checkpoint)
+      .returning();
+    return newCheckpoint;
+  }
+
+  async updateCheckpoint(id: number, checkpoint: Partial<InsertCheckpoint>): Promise<Checkpoint> {
+    const [updated] = await db
+      .update(checkpoints)
+      .set({ ...checkpoint, updatedAt: new Date() })
+      .where(eq(checkpoints.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Project Tag operations
+  async getProjectTags(projectId: number): Promise<ProjectTag[]> {
+    return await db
+      .select()
+      .from(projectTags)
+      .where(eq(projectTags.projectId, projectId));
+  }
+
+  async createProjectTag(tag: InsertProjectTag): Promise<ProjectTag> {
+    const [newTag] = await db
+      .insert(projectTags)
+      .values(tag)
+      .returning();
+    return newTag;
+  }
+
+  async removeProjectTag(id: number): Promise<void> {
+    await db.delete(projectTags).where(eq(projectTags.id, id));
+  }
+
+  async getUserProjectTags(userId: string): Promise<ProjectTag[]> {
+    return await db
+      .select()
+      .from(projectTags)
+      .where(eq(projectTags.userId, userId));
+  }
+
+  // Task operations
+  async getTasks(filters?: {
+    checkpointId?: number;
+    projectId?: number;
+    assignedTo?: string;
+    status?: string;
+  }): Promise<Task[]> {
+    let query = db.select().from(tasks);
+
+    if (filters) {
+      const conditions = [];
+      if (filters.checkpointId) {
+        conditions.push(eq(tasks.checkpointId, filters.checkpointId));
+      }
+      if (filters.projectId) {
+        conditions.push(eq(tasks.projectId, filters.projectId));
+      }
+      if (filters.assignedTo) {
+        conditions.push(eq(tasks.assignedTo, filters.assignedTo));
+      }
+      if (filters.status) {
+        conditions.push(eq(tasks.status, filters.status as any));
+      }
+      if (conditions.length > 0) {
+        query = query.where(and(...conditions));
+      }
+    }
+
+    return await query.orderBy(desc(tasks.createdAt));
+  }
+
+  async getTask(id: number): Promise<Task | undefined> {
+    const [task] = await db
+      .select()
+      .from(tasks)
+      .where(eq(tasks.id, id));
+    return task;
+  }
+
+  async createTask(task: InsertTask): Promise<Task> {
+    const [newTask] = await db
+      .insert(tasks)
+      .values(task)
+      .returning();
+    return newTask;
+  }
+
+  async updateTask(id: number, task: Partial<InsertTask>): Promise<Task> {
+    const [updated] = await db
+      .update(tasks)
+      .set({ ...task, updatedAt: new Date() })
+      .where(eq(tasks.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteTask(id: number): Promise<void> {
+    await db.delete(tasks).where(eq(tasks.id, id));
+  }
+
+  // Task Template operations
+  async getTaskTemplates(stage?: string, isActive: boolean = true): Promise<TaskTemplate[]> {
+    let query = db.select().from(taskTemplates);
+
+    if (stage && isActive) {
+      query = query.where(
+        and(
+          eq(taskTemplates.stage, stage as any),
+          eq(taskTemplates.isActive, isActive)
+        )
+      );
+    } else if (stage) {
+      query = query.where(eq(taskTemplates.stage, stage as any));
+    } else if (isActive !== undefined) {
+      query = query.where(eq(taskTemplates.isActive, isActive));
+    }
+
+    return await query.orderBy(taskTemplates.order);
+  }
+
+  async createTaskTemplate(template: InsertTaskTemplate): Promise<TaskTemplate> {
+    const [newTemplate] = await db
+      .insert(taskTemplates)
+      .values(template)
+      .returning();
+    return newTemplate;
+  }
+
+  async updateTaskTemplate(id: number, template: Partial<InsertTaskTemplate>): Promise<TaskTemplate> {
+    const [updated] = await db
+      .update(taskTemplates)
+      .set({ ...template, updatedAt: new Date() })
+      .where(eq(taskTemplates.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Producer Assignment operations
+  async getProducerAssignments(producerId: string): Promise<ProducerAssignment[]> {
+    return await db
+      .select()
+      .from(producerAssignments)
+      .where(
+        and(
+          eq(producerAssignments.producerId, producerId),
+          isNull(producerAssignments.completedAt)
+        )
+      );
+  }
+
+  async createProducerAssignment(assignment: InsertProducerAssignment): Promise<ProducerAssignment> {
+    const [newAssignment] = await db
+      .insert(producerAssignments)
+      .values(assignment)
+      .returning();
+    return newAssignment;
+  }
+
+  async updateProducerAssignment(id: number, assignment: Partial<InsertProducerAssignment>): Promise<ProducerAssignment> {
+    const [updated] = await db
+      .update(producerAssignments)
+      .set(assignment)
+      .where(eq(producerAssignments.id, id))
+      .returning();
+    return updated;
+  }
+
+  async getProducerWorkload(producerId: string): Promise<number> {
+    const assignments = await this.getProducerAssignments(producerId);
+    return assignments.length;
+  }
+
+  // Comment operations
+  async getComments(filters?: {
+    projectId?: number;
+    taskId?: number;
+  }): Promise<Comment[]> {
+    let query = db.select().from(comments);
+
+    if (filters) {
+      const conditions = [];
+      if (filters.projectId) {
+        conditions.push(eq(comments.projectId, filters.projectId));
+      }
+      if (filters.taskId) {
+        conditions.push(eq(comments.taskId, filters.taskId));
+      }
+      if (conditions.length > 0) {
+        query = query.where(and(...conditions));
+      }
+    }
+
+    return await query.orderBy(desc(comments.createdAt));
+  }
+
+  async createComment(comment: InsertComment): Promise<Comment> {
+    const [newComment] = await db
+      .insert(comments)
+      .values(comment)
+      .returning();
+    return newComment;
+  }
+
+  // Notification operations
+  async getNotifications(userId: string, isRead?: boolean): Promise<Notification[]> {
+    if (isRead !== undefined) {
+      return await db
+        .select()
+        .from(notifications)
+        .where(
+          and(
+            eq(notifications.userId, userId),
+            eq(notifications.isRead, isRead)
+          )
+        )
+        .orderBy(desc(notifications.createdAt));
+    }
+
+    return await db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.userId, userId))
+      .orderBy(desc(notifications.createdAt));
+  }
+
+  async createNotification(notification: InsertNotification): Promise<Notification> {
+    const [newNotification] = await db
+      .insert(notifications)
+      .values(notification)
+      .returning();
+    return newNotification;
+  }
+
+  async markNotificationAsRead(id: number): Promise<void> {
+    await db
+      .update(notifications)
+      .set({ isRead: true })
+      .where(eq(notifications.id, id));
+  }
+
+  // Workflow operations
+  async getIdeaObjectiveWithFullWorkflow(id: number): Promise<{
+    ideaObjective: IdeaObjective;
+    projects: Project[];
+    checkpoints: Checkpoint[];
+    tasks: Task[];
+    tags: ProjectTag[];
+  } | undefined> {
+    const ideaObjective = await this.getIdeaObjective(id);
+    if (!ideaObjective) return undefined;
+
+    const projects = await this.getProjects(id);
+    const projectIds = projects.map(p => p.id);
+
+    const checkpoints = await db
+      .select()
+      .from(checkpoints)
+      .where(or(...projectIds.map(id => eq(checkpoints.projectId, id))))
+      .orderBy(checkpoints.projectId, checkpoints.order);
+
+    const tasks = await db
+      .select()
+      .from(tasks)
+      .where(or(...projectIds.map(id => eq(tasks.projectId, id))))
+      .orderBy(tasks.checkpointId, tasks.createdAt);
+
+    const tags = await db
+      .select()
+      .from(projectTags)
+      .where(or(...projectIds.map(id => eq(projectTags.projectId, id))));
+
+    return {
+      ideaObjective,
+      projects,
+      checkpoints,
+      tasks,
+      tags,
+    };
+  }
+
+  // Status rollup operations
+  async calculateCheckpointProgress(checkpointId: number): Promise<number> {
+    const checkpointTasks = await this.getTasks({ checkpointId });
+    if (checkpointTasks.length === 0) return 0;
+
+    const completedTasks = checkpointTasks.filter(task => task.status === "completed");
+    return Math.round((completedTasks.length / checkpointTasks.length) * 100);
+  }
+
+  async calculateProjectProgress(projectId: number): Promise<number> {
+    const projectCheckpoints = await this.getCheckpoints(projectId);
+    if (projectCheckpoints.length === 0) return 0;
+
+    const checkpointProgresses = await Promise.all(
+      projectCheckpoints.map(checkpoint => this.calculateCheckpointProgress(checkpoint.id))
+    );
+
+    const totalProgress = checkpointProgresses.reduce((sum, progress) => sum + progress, 0);
+    return Math.round(totalProgress / projectCheckpoints.length);
+  }
+
+  async calculateIdeaObjectiveProgress(ideaObjectiveId: number): Promise<number> {
+    const ideaProjects = await this.getProjects(ideaObjectiveId);
+    if (ideaProjects.length === 0) return 0;
+
+    const projectProgresses = await Promise.all(
+      ideaProjects.map(project => this.calculateProjectProgress(project.id))
+    );
+
+    const totalProgress = projectProgresses.reduce((sum, progress) => sum + progress, 0);
+    return Math.round(totalProgress / ideaProjects.length);
+  }
+}
+
+// Export singleton instance
+export const storageV2 = new DatabaseStorageV2();

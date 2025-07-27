@@ -5,9 +5,6 @@ import {
   comments,
   onboardingProgress,
   notifications,
-  projectStages,
-  enhancedTasks,
-  objectives,
   type User,
   type UpsertUser,
   type Project,
@@ -20,12 +17,6 @@ import {
   type InsertOnboardingProgress,
   type Notification,
   type InsertNotification,
-  type ProjectStage,
-  type InsertProjectStage,
-  type EnhancedTask,
-  type InsertEnhancedTask,
-  type Objective,
-  type InsertObjective,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, ilike } from "drizzle-orm";

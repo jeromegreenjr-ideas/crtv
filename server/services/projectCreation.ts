@@ -1,13 +1,9 @@
 import { db } from "../db";
 import { 
   projects, 
-  projectStages, 
-  enhancedTasks, 
-  objectives,
+  tasks,
   type InsertProject,
-  type InsertProjectStage,
-  type InsertEnhancedTask,
-  type InsertObjective
+  type InsertTask
 } from "@shared/schema";
 
 // CRTV Workflow Structure Implementation

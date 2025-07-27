@@ -10,6 +10,16 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+**July 27, 2025 - Major Backend Transformation**
+- Complete schema redesign to support 5-stage CRTV workflow
+- Separated ideas/objectives from project execution phases
+- Added new entities: ideaObjectives, checkpoints, projectTags, producerAssignments
+- Created ProjectOrchestrationService for automated workflow generation
+- Implemented automatic task assignment based on producer skills/availability
+- Added progress rollup system (tasks → checkpoints → projects → ideas)
+- Enhanced producer types from 4 categories to 14 specific roles
+- Added HR role and workload management capabilities
+
 **July 14, 2025**
 - Successfully implemented stakeholder-focused submission system
 - Fixed database schema issues (sourceId → stakeholderId)
@@ -27,12 +37,32 @@ Preferred communication style: Simple, everyday language.
 - **Styling**: Tailwind CSS with shadcn/ui components
 - **Build Tool**: Vite for development and production builds
 
-### Backend Architecture
+### Backend Architecture (Updated July 27, 2025)
 - **Framework**: Express.js with TypeScript
 - **Database**: PostgreSQL with Drizzle ORM
 - **Authentication**: Replit Auth with OpenID Connect
 - **Session Management**: Express sessions with PostgreSQL store
 - **API Design**: RESTful APIs with role-based access control
+
+### New Data Model Structure
+- **IdeaObjectives**: Core submission entity for stakeholder ideas/objectives
+- **Projects**: Represents individual development phases (5 per idea)
+- **Checkpoints**: Key delivery milestones (3-5 per project phase)
+- **Tasks**: Granular work units linked to checkpoints
+- **ProjectTags**: Many-to-many user-project associations
+- **ProducerAssignments**: Workload and performance tracking
+
+### Core Services
+- **ProjectOrchestrationService**: Handles workflow auto-generation
+- **StorageV2**: Enhanced data access layer with workflow operations
+- **OpenAI Integration**: AI assessment and task suggestions
+
+### Workflow Structure
+1. **Idea Inception & Validation** - Market research, feasibility
+2. **Product & Brand Design** - UX/UI, brand identity
+3. **Campaign Development** - Marketing strategy, content planning
+4. **Campaign Production** - Technical implementation, content creation
+5. **Launch & Market Penetration** - Launch execution, performance monitoringol
 
 ### Database Design
 - **ORM**: Drizzle ORM with PostgreSQL dialect
