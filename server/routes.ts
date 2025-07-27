@@ -30,6 +30,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Debug endpoint to check user role
+  app.get('/api/debug/user-role', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      res.json({
+        userId,
+        role: user?.role,
+        hasStakeholderRole: user?.role === 'stakeholder',
+        user
+      });
+    } catch (error) {
+      console.error("Error fetching user role:", error);
+      res.status(500).json({ message: "Failed to fetch user role" });
+    }
+  });
+
+  // Temporary endpoint to set user as stakeholder for testing
+  app.post('/api/debug/set-stakeholder-role', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.upsertUser({
+        id: userId,
+        role: 'stakeholder'
+      });
+      res.json({ 
+        message: "User role updated to stakeholder", 
+        user 
+      });
+    } catch (error) {
+      console.error("Error updating user role:", error);
+      res.status(500).json({ message: "Failed to update user role" });
+    }
+  });
+
   // User routes
   app.get('/api/users/:id', isAuthenticated, async (req, res) => {
     try {

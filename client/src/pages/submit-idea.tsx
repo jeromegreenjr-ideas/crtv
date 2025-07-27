@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Lightbulb, Target, Zap, AlertCircle, CheckCircle } from "lucide-react";
 
 const submissionSchema = z.object({
@@ -30,6 +31,11 @@ export default function SubmitIdea() {
   const [isAssessing, setIsAssessing] = useState(false);
   const { toast } = useToast();
   const queryClient = useQueryClient();
+  
+  // Get current user data
+  const { data: user } = useQuery({
+    queryKey: ["/api/auth/user"],
+  });
 
   const form = useForm<SubmissionFormData>({
     resolver: zodResolver(submissionSchema),
@@ -51,6 +57,12 @@ export default function SubmitIdea() {
         ...data,
         type: selectedType,
       });
+      
+      if (!assessmentResponse.ok) {
+        const errorData = await assessmentResponse.json();
+        throw new Error(errorData.message || "Failed to assess idea");
+      }
+      
       const assessment = await assessmentResponse.json();
       setAssessment(assessment);
       
@@ -60,21 +72,29 @@ export default function SubmitIdea() {
         type: selectedType,
         assessment,
       });
+      
+      if (!submissionResponse.ok) {
+        const errorData = await submissionResponse.json();
+        throw new Error(errorData.message || "Failed to submit idea");
+      }
+      
       const result = await submissionResponse.json();
       
       // Show success message with phase information
       toast({
         title: "Success!",
-        description: `Your ${selectedType} has been organized into ${result.phase} phase with ${result.tasksCreated} tasks created.`,
+        description: `Your ${selectedType} has been organized into ${result.projectsCreated} project phases with ${result.totalTasks} tasks created.`,
       });
       
       queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/ideas/my-ideas"] });
       form.reset();
       setAssessment(null);
     } catch (error) {
+      console.error("Submission error:", error);
       toast({
         title: "Error",
-        description: "Failed to submit. Please try again.",
+        description: error instanceof Error ? error.message : "Failed to submit. Please try again.",
         variant: "destructive",
       });
     } finally {
@@ -103,6 +123,17 @@ export default function SubmitIdea() {
           with AI-powered assessment and task generation.
         </p>
       </div>
+
+      {/* User role check */}
+      {user && user.role !== 'stakeholder' && (
+        <Alert className="mb-6">
+          <AlertCircle className="h-4 w-4" />
+          <AlertDescription>
+            You are currently logged in as a <strong>{user.role}</strong>. 
+            Only stakeholders can submit ideas and objectives. Please switch to a stakeholder account to submit.
+          </AlertDescription>
+        </Alert>
+      )}
 
       <div className="space-y-6">
         {/* Type Selection */}
@@ -250,13 +281,15 @@ export default function SubmitIdea() {
                 <Button 
                   type="submit" 
                   className="w-full" 
-                  disabled={isAssessing}
+                  disabled={isAssessing || (user && user.role !== 'stakeholder')}
                 >
                   {isAssessing ? (
                     <>
                       <Zap className="h-4 w-4 mr-2 animate-spin" />
                       Analyzing & Creating Project...
                     </>
+                  ) : user && user.role !== 'stakeholder' ? (
+                    "Only Stakeholders Can Submit"
                   ) : (
                     <>
                       <CheckCircle className="h-4 w-4 mr-2" />
