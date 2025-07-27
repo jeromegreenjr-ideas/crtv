@@ -121,6 +121,18 @@ export interface IStorageV2 {
   calculateCheckpointProgress(checkpointId: number): Promise<number>;
   calculateProjectProgress(projectId: number): Promise<number>;
   calculateIdeaObjectiveProgress(ideaObjectiveId: number): Promise<number>;
+  
+  // Legacy/compatibility methods
+  searchProjects(query: string, userId?: string): Promise<Project[]>;
+  searchTasks(query: string, userId?: string): Promise<Task[]>;
+  getUserStats(userId: string): Promise<{
+    activeProjects: number;
+    pendingTasks: number;
+    completedTasks: number;
+    teamMembers: number;
+  }>;
+  getProjectWithWorkflow(id: number): Promise<any>;
+  deleteProject(id: number): Promise<void>;
 }
 
 export class DatabaseStorageV2 implements IStorageV2 {
@@ -154,22 +166,21 @@ export class DatabaseStorageV2 implements IStorageV2 {
   }
 
   async getAvailableProducers(producerType?: string, minRating: number = 5): Promise<User[]> {
-    let query = db
-      .select()
-      .from(users)
-      .where(
-        and(
-          eq(users.role, "producer"),
-          eq(users.availability, true),
-          gte(users.performanceRating, minRating)
-        )
-      );
+    const conditions = [
+      eq(users.role, "producer"),
+      eq(users.availability, true),
+      gte(users.performanceRating, minRating)
+    ];
 
     if (producerType) {
-      query = query.where(eq(users.producerType, producerType as any));
+      conditions.push(eq(users.producerType, producerType as any));
     }
 
-    return await query.orderBy(desc(users.performanceRating));
+    return await db
+      .select()
+      .from(users)
+      .where(and(...conditions))
+      .orderBy(desc(users.performanceRating));
   }
 
   // Idea/Objective operations
@@ -284,7 +295,7 @@ export class DatabaseStorageV2 implements IStorageV2 {
         .from(projectTags)
         .where(eq(projectTags.userId, userId));
       
-      const projectIds = [...new Set(tags.map(tag => tag.projectId))];
+      const projectIds = Array.from(new Set(tags.map(tag => tag.projectId)));
       
       if (projectIds.length === 0) return [];
       
@@ -571,22 +582,28 @@ export class DatabaseStorageV2 implements IStorageV2 {
     const projects = await this.getProjects(id);
     const projectIds = projects.map(p => p.id);
 
-    const checkpoints = await db
-      .select()
-      .from(checkpoints)
-      .where(or(...projectIds.map(id => eq(checkpoints.projectId, id))))
-      .orderBy(checkpoints.projectId, checkpoints.order);
+    let checkpoints: Checkpoint[] = [];
+    let tasks: Task[] = [];
+    let tags: ProjectTag[] = [];
 
-    const tasks = await db
-      .select()
-      .from(tasks)
-      .where(or(...projectIds.map(id => eq(tasks.projectId, id))))
-      .orderBy(tasks.checkpointId, tasks.createdAt);
+    if (projectIds.length > 0) {
+      checkpoints = await db
+        .select()
+        .from(checkpoints)
+        .where(or(...projectIds.map(id => eq(checkpoints.projectId, id))))
+        .orderBy(checkpoints.projectId, checkpoints.order);
 
-    const tags = await db
-      .select()
-      .from(projectTags)
-      .where(or(...projectIds.map(id => eq(projectTags.projectId, id))));
+      tasks = await db
+        .select()
+        .from(tasks)
+        .where(or(...projectIds.map(id => eq(tasks.projectId, id))))
+        .orderBy(tasks.checkpointId, tasks.createdAt);
+
+      tags = await db
+        .select()
+        .from(projectTags)
+        .where(or(...projectIds.map(id => eq(projectTags.projectId, id))));
+    }
 
     return {
       ideaObjective,
@@ -629,7 +646,76 @@ export class DatabaseStorageV2 implements IStorageV2 {
     const totalProgress = projectProgresses.reduce((sum, progress) => sum + progress, 0);
     return Math.round(totalProgress / ideaProjects.length);
   }
+
+  // Legacy/compatibility methods
+  async searchProjects(query: string, userId?: string): Promise<Project[]> {
+    // Simple search implementation - can be enhanced later
+    const projects = userId ? await this.getProjectsByUser(userId) : await this.getProjects();
+    return projects.filter(project => 
+      project.phaseTitle.toLowerCase().includes(query.toLowerCase()) ||
+      (project.description && project.description.toLowerCase().includes(query.toLowerCase()))
+    );
+  }
+
+  async searchTasks(query: string, userId?: string): Promise<Task[]> {
+    // Simple search implementation
+    const tasks = userId ? await this.getTasks({ assignedTo: userId }) : await this.getTasks();
+    return tasks.filter(task => 
+      task.title.toLowerCase().includes(query.toLowerCase()) ||
+      (task.description && task.description.toLowerCase().includes(query.toLowerCase()))
+    );
+  }
+
+  async getUserStats(userId: string): Promise<{
+    activeProjects: number;
+    pendingTasks: number;
+    completedTasks: number;
+    teamMembers: number;
+  }> {
+    const userProjects = await this.getProjectsByUser(userId);
+    const activeProjects = userProjects.filter(p => p.status === "in_progress").length;
+    
+    const userTasks = await this.getTasks({ assignedTo: userId });
+    const pendingTasks = userTasks.filter(t => t.status === "pending" || t.status === "assigned").length;
+    const completedTasks = userTasks.filter(t => t.status === "completed").length;
+    
+    // Simple team members count - users who share projects
+    const allProjectIds = userProjects.map(p => p.id);
+    const allTags = await Promise.all(allProjectIds.map(id => this.getProjectTags(id)));
+    const allTaggedUsers = new Set(allTags.flat().map(tag => tag.userId));
+    const teamMembers = allTaggedUsers.size;
+
+    return {
+      activeProjects,
+      pendingTasks,
+      completedTasks,
+      teamMembers
+    };
+  }
+
+  async getProjectWithWorkflow(id: number): Promise<any> {
+    // Legacy compatibility - return project with related data
+    const project = await this.getProject(id);
+    if (!project) return undefined;
+
+    const checkpoints = await this.getCheckpoints(id);
+    const tasks = await this.getTasks({ projectId: id });
+    const tags = await this.getProjectTags(id);
+
+    return {
+      project,
+      checkpoints,
+      tasks,
+      tags
+    };
+  }
+
+  async deleteProject(id: number): Promise<void> {
+    // Note: In a real app, you might want to soft delete or cascade delete related records
+    await db.delete(projects).where(eq(projects.id, id));
+  }
 }
 
 // Export singleton instance
 export const storageV2 = new DatabaseStorageV2();
+export const storage = storageV2; // Backward compatibility

@@ -1,6 +1,6 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import { storage } from "./storage";
+import { storage } from "./storage-v2";
 import { setupAuth, isAuthenticated } from "./replitAuth";
 import { 
   insertProjectSchema, 
@@ -70,7 +70,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (search) {
         projects = await storage.searchProjects(search as string, userId);
       } else {
-        projects = await storage.getProjects(userId, status as string);
+        projects = await storage.getProjectsByUser(userId);
       }
       
       res.json(projects);
@@ -112,7 +112,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.user.claims.sub;
       const validatedData = insertProjectSchema.parse({
         ...req.body,
-        stakeholderId: userId,
         type: req.body.type || "idea" // Default to idea if not specified
       });
       
@@ -136,8 +135,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Check if user has permission to update this project
-      const userCanEdit = existingProject.stakeholderId === userId || 
-                         existingProject.directorId === userId || 
+      const userCanEdit = existingProject.directorId === userId || 
                          existingProject.projectManagerId === userId;
       
       if (!userCanEdit) {
@@ -162,8 +160,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Project not found" });
       }
       
-      // Only stakeholder or director can delete
-      if (existingProject.stakeholderId !== userId && existingProject.directorId !== userId) {
+      // Only director can delete
+      if (existingProject.directorId !== userId) {
         return res.status(403).json({ message: "Forbidden" });
       }
       
@@ -185,10 +183,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (search) {
         tasks = await storage.searchTasks(search as string, userId);
       } else {
-        tasks = await storage.getTasks(
-          projectId ? parseInt(projectId) : undefined,
-          assignedTo || userId
-        );
+        tasks = await storage.getTasks({
+          projectId: projectId ? parseInt(projectId) : undefined,
+          assignedTo: assignedTo || userId
+        });
       }
       
       res.json(tasks);
@@ -459,20 +457,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       // Create project with automatic phase categorization
-      const projectData = {
+      // Create idea objective first, then project based on it
+      const ideaObjectiveData = {
         title,
         description,
-        type,
-        stakeholderId: userId,
+        type: type as "idea" | "objective",
+        submittedById: userId,
         status: "submitted" as const,
-        phase: assessment?.suggestedPhase || "design",
-        // Store assessment data as metadata
-        aiAssessment: assessment ? JSON.stringify(assessment) : null,
-        qualityScore: assessment?.overallScore || 5,
-        priority: assessment?.overallScore > 7 ? "high" as const : assessment?.overallScore > 5 ? "medium" as const : "low" as const,
         targetAudience,
         budget,
-        expectedOutcome
+        expectedOutcomes: expectedOutcome ? [expectedOutcome] : null,
+        aiAssessment: assessment ? JSON.stringify(assessment) : null,
+        qualityScore: assessment?.overallScore || 5,
+      };
+      
+      const ideaObjective = await storage.createIdeaObjective(ideaObjectiveData);
+      
+      // Create project phase based on the idea objective
+      const projectData = {
+        ideaObjectiveId: ideaObjective.id,
+        phaseNumber: 1,
+        phaseTitle: `${title} - Phase 1`,
+        stage: "idea_inception" as const,
+        description: description,
+        status: "not_started" as const
       };
       
       const project = await storage.createProject(projectData);
@@ -481,11 +489,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (assessment?.phaseBreakdown) {
         const phaseTasks = assessment.phaseBreakdown[assessment.suggestedPhase] || [];
         
+        // Create tasks with proper checkpoint assignment
+        // First create a default checkpoint for this project
+        const checkpoint = await storage.createCheckpoint({
+          projectId: project.id,
+          title: "Initial Tasks",
+          description: "Initial tasks for this project phase",
+          order: 1
+        });
+
         for (const taskTitle of phaseTasks) {
           await storage.createTask({
             title: taskTitle,
-            description: `Generated task for ${assessment.suggestedPhase} phase`,
+            description: `Generated task for project phase`,
             projectId: project.id,
+            checkpointId: checkpoint.id,
             status: "pending",
             priority: "medium",
             assignedBy: userId
