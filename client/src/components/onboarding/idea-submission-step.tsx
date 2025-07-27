@@ -92,18 +92,18 @@ export function IdeaSubmissionStep({ onSubmissionComplete }: IdeaSubmissionStepP
   };
 
   return (
-    <div className="space-y-6 max-h-[80vh] overflow-y-auto">
-      <div className="text-center mb-6">
-        <h2 className="text-xl font-semibold mb-2">Share Your Vision</h2>
-        <p className="text-gray-600">
+    <div className="space-y-4 sm:space-y-6">
+      <div className="text-center mb-4 sm:mb-6">
+        <h2 className="text-lg sm:text-xl font-semibold mb-2">Share Your Vision</h2>
+        <p className="text-sm sm:text-base text-gray-600 px-2">
           Help us understand what you want to bring to life. The system will automatically organize your submission into structured project phases (design, development, deployment) with organized tasks and checkpoints.
         </p>
       </div>
 
       {/* Type Selection */}
-      <div className="grid grid-cols-2 gap-4 mb-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
         <Card 
-          className={`cursor-pointer transition-all hover:shadow-md ${
+          className={`cursor-pointer transition-all hover:shadow-md min-h-fit ${
             selectedType === "idea" ? "ring-2 ring-blue-500 bg-blue-50" : ""
           }`}
           onClick={() => {
@@ -111,26 +111,35 @@ export function IdeaSubmissionStep({ onSubmissionComplete }: IdeaSubmissionStepP
             form.setValue("type", "idea");
           }}
         >
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center text-lg">
-              <Lightbulb className="h-5 w-5 mr-2 text-yellow-600" />
+          <CardHeader className="pb-2 sm:pb-3">
+            <CardTitle className="flex items-center text-base sm:text-lg">
+              <Lightbulb className="h-5 w-5 mr-2 text-yellow-600 flex-shrink-0" />
               Idea
             </CardTitle>
           </CardHeader>
-          <CardContent>
-            <p className="text-sm text-gray-600">
+          <CardContent className="pb-4">
+            <p className="text-sm text-gray-600 mb-2">
               A creative concept or solution that needs development, validation, and execution.
             </p>
-            <ul className="text-xs text-gray-500 mt-2 space-y-1">
-              <li>• Requires exploration and refinement</li>
-              <li>• May need market validation</li>
-              <li>• Creative and innovative focus</li>
+            <ul className="text-xs text-gray-500 space-y-1">
+              <li className="flex items-start">
+                <span className="mr-1">•</span>
+                <span>Requires exploration and refinement</span>
+              </li>
+              <li className="flex items-start">
+                <span className="mr-1">•</span>
+                <span>May need market validation</span>
+              </li>
+              <li className="flex items-start">
+                <span className="mr-1">•</span>
+                <span>Creative and innovative focus</span>
+              </li>
             </ul>
           </CardContent>
         </Card>
 
         <Card 
-          className={`cursor-pointer transition-all hover:shadow-md ${
+          className={`cursor-pointer transition-all hover:shadow-md min-h-fit ${
             selectedType === "objective" ? "ring-2 ring-blue-500 bg-blue-50" : ""
           }`}
           onClick={() => {
@@ -138,20 +147,29 @@ export function IdeaSubmissionStep({ onSubmissionComplete }: IdeaSubmissionStepP
             form.setValue("type", "objective");
           }}
         >
-          <CardHeader className="pb-3">
-            <CardTitle className="flex items-center text-lg">
-              <Target className="h-5 w-5 mr-2 text-blue-600" />
+          <CardHeader className="pb-2 sm:pb-3">
+            <CardTitle className="flex items-center text-base sm:text-lg">
+              <Target className="h-5 w-5 mr-2 text-blue-600 flex-shrink-0" />
               Objective
             </CardTitle>
           </CardHeader>
-          <CardContent>
-            <p className="text-sm text-gray-600">
+          <CardContent className="pb-4">
+            <p className="text-sm text-gray-600 mb-2">
               A specific goal or outcome that needs to be achieved through structured execution.
             </p>
-            <ul className="text-xs text-gray-500 mt-2 space-y-1">
-              <li>• Clear, measurable outcome</li>
-              <li>• Defined success criteria</li>
-              <li>• Strategic and goal-oriented</li>
+            <ul className="text-xs text-gray-500 space-y-1">
+              <li className="flex items-start">
+                <span className="mr-1">•</span>
+                <span>Clear, measurable outcome</span>
+              </li>
+              <li className="flex items-start">
+                <span className="mr-1">•</span>
+                <span>Defined success criteria</span>
+              </li>
+              <li className="flex items-start">
+                <span className="mr-1">•</span>
+                <span>Strategic and goal-oriented</span>
+              </li>
             </ul>
           </CardContent>
         </Card>
