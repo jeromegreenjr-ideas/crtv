@@ -1,0 +1,89 @@
+Role-Based Navigation System Overview
+
+Each user sees only what’s relevant—streamlining focus, increasing impact.
+
+⸻
+
+🔷 Directors
+
+Tabs:
+	1.	Ideas/Objectives – See submissions, review quality, tag potential.
+	2.	Projects – Organized by idea → phase → checkpoint.
+	3.	Tasks – Filtered by project + team view.
+	4.	Reports – Project briefs summarizing task/checkpoint status, assignees, and team composition.
+
+Dashboard Focus:
+	•	What ideas are live?
+	•	Which phases are delayed?
+	•	What team needs direction?
+
+⸻
+
+🟡 Project Managers
+
+Tabs:
+	1.	Ideas/Objectives – Track from intake to kickoff.
+	2.	Projects – View by idea and phase, monitor progress.
+	3.	Tasks – Assign/review/track execution by producers.
+	4.	Communication – Meeting center:
+	•	Stakeholder–Director syncs
+	•	Producer–Creative reviews
+	•	Director–Team direction meetings
+
+Dashboard Focus:
+	•	What’s live this week?
+	•	Are all meetings scheduled?
+	•	Who needs support?
+
+⸻
+
+🔵 Creatives (Producers)
+
+Tabs:
+	1.	Ideas/Objectives – See what you’re contributing to.
+	2.	Projects – Filter by ideas you’re assigned to.
+	3.	Tasks – Your task feed by stage.
+	4.	Notifications – Updates on due dates, status changes, meeting times.
+
+Dashboard Focus:
+	•	What’s assigned?
+	•	What’s due?
+	•	What feedback came in?
+
+⸻
+
+🔴 HR
+
+Tabs:
+	1.	Ideas/Objectives – See all live submissions.
+	2.	Checkpoints – Track team feedback at each milestone.
+	3.	Personnel – Review all users (role, tier, project load).
+	4.	Evaluations – Analyze feedback reports, track peer & PM reviews.
+
+Dashboard Focus:
+	•	Are we hitting quality benchmarks?
+	•	Who is excelling, blocked, or underperforming?
+
+⸻
+
+🟣 Stakeholders
+
+Tabs:
+	1.	Ideas – Submitted and in-progress.
+	2.	Projects – Assigned teams + development timeline.
+	3.	Communication – Meeting recaps, PM/Director updates.
+	4.	Evaluation Reports – Project briefs, summary of task status.
+
+Dashboard Focus:
+	•	How’s my idea progressing?
+	•	Who’s involved?
+	•	What’s next?
+
+⸻
+
+🧱 Updated Sprint Direction
+
+We’ll now reflow the front-end sprint to:
+	1.	Define layout and tab structure per role
+	2.	Connect backend data (already structured!) to dashboard views
+	3.	Introduce role-aware dashboard components and quick actions

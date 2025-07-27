@@ -1,0 +1,118 @@
+Rebuilt Front-End Sprint Plan
+
+CRTV Studio – Visualizing Workflow, Roles, and Output
+
+Sprint Goal:
+Build mobile-first, role-based interfaces that visualize ideas, objectives, projects, checkpoints, tasks, and performance with clarity. The experience must support navigation, action-taking, and reporting for each user type.
+
+⸻
+
+✅ PHASE 1: Navigation & Role-Based Dashboard Framework
+
+🔧 Components:
+	•	AppLayout.tsx
+	•	BottomNav.tsx (mobile-first)
+	•	Dashboard.tsx (dynamic by role)
+
+📲 Mobile-First Flow:
+	•	Tabbed navigation: Ideas | Projects | Tasks | Performance
+	•	Detect user role on login → adjust default dashboard
+
+⸻
+
+✅ PHASE 2: Idea / Objective Submission & Quality Intake
+
+🎯 Goal:
+
+Allow stakeholders to submit ideas or business objectives and view a dynamic system-director assessment.
+
+🔧 Components:
+	•	IdeaSubmissionForm.tsx
+	•	QualityAssessmentCard.tsx
+	•	IdeaBoard.tsx
+
+🧠 Backend Link:
+	•	Triggers idea intake
+	•	Displays system-generated quality report
+	•	Shows assigned director & PM + status bar (submitted → staged → in dev)
+
+⸻
+
+✅ PHASE 3: Project Visualization
+
+🎯 Goal:
+
+Display a project’s flow from phase to checkpoint to task.
+
+🔧 Components:
+	•	ProjectCard.tsx (summary)
+	•	ProjectDetail.tsx (expandable by stage)
+	•	PhaseAccordion.tsx
+	•	CheckpointCard.tsx
+
+UX Features:
+	•	Progress bars (phase + checkpoint)
+	•	Icons for feedback status (complete, pending, blocked)
+	•	Expand to show team, comments, deadlines
+
+⸻
+
+✅ PHASE 4: Task Management (Producer Focus)
+
+🎯 Goal:
+
+Give producers a focused interface to view, update, and complete tasks.
+
+🔧 Components:
+	•	TaskFeed.tsx (assigned/in review/completed tabs)
+	•	TaskCard.tsx
+	•	TaskDetail.tsx
+	•	Uploader.tsx (asset submission)
+	•	CommentThread.tsx
+
+Functionality:
+	•	Toggle task status
+	•	Upload work
+	•	Comment in thread
+	•	See checkpoint and phase linkage
+
+⸻
+
+✅ PHASE 5: Performance & Feedback Flow (HR & Producers)
+
+🎯 Goal:
+
+Enable HR and producers to view performance feedback linked to checkpoints and project history.
+
+🔧 Components:
+	•	PerformanceDashboard.tsx (HR view)
+	•	UserFeedbackHistory.tsx
+	•	FeedbackSubmissionForm.tsx (triggered on checkpoint complete)
+	•	TierBadge.tsx (producer-facing)
+
+⸻
+
+✅ PHASE 6: Meeting Coordination & PM Workflow (Directors + PMs)
+
+🎯 Goal:
+
+Help project managers and directors coordinate team check-ins and close checkpoints.
+
+🔧 Components:
+	•	MeetingScheduler.tsx
+	•	CheckpointApprovalModal.tsx
+	•	ReportPreview.tsx (for stakeholder delivery)
+
+⸻
+
+🛠️ System-Wide Design Principles
+	•	Mobile-first priority
+	•	Bottom nav bar
+	•	Stackable cards
+	•	Tap-to-expand modals
+	•	Desktop enhancement
+	•	Left-sidebar layout
+	•	Filterable tables
+	•	Timeline views per project
+	•	Role-Driven Content Filtering
+	•	Every dashboard and card view adjusts based on user role and assigned data scope
