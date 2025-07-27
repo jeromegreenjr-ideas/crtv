@@ -4,34 +4,36 @@ import { cn } from "@/lib/utils";
 import { 
   LayoutDashboard, 
   Lightbulb, 
-  FileText, 
-  Columns3, 
+  FolderKanban,
   CheckSquare, 
-  MessageCircle,
+  BarChart3,
+  MessageSquare,
+  Users,
+  TrendingUp,
+  ClipboardList,
   Settings
 } from "lucide-react";
 
-const navigation = [
-  { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
-  { name: "Submit Idea", href: "/submit-idea", icon: Lightbulb },
-  { name: "My Ideas", href: "/my-ideas", icon: FileText },
-  { name: "Project Board", href: "/project-board", icon: Columns3 },
-  { name: "Task Manager", href: "/task-manager", icon: CheckSquare },
-  { name: "Communication", href: "/communication", icon: MessageCircle },
-];
+interface NavItem {
+  name: string;
+  href: string;
+  icon: React.ElementType;
+}
 
 const roleColors = {
-  source: "bg-blue-600",
+  stakeholder: "bg-blue-600",
   director: "bg-purple-600",
   project_manager: "bg-green-600",
   producer: "bg-orange-600",
+  hr: "bg-red-600",
 };
 
 const roleLabels = {
-  source: "Source",
+  stakeholder: "Stakeholder",
   director: "Director",
   project_manager: "Project Manager",
   producer: "Producer",
+  hr: "HR",
 };
 
 export function Sidebar() {
@@ -39,6 +41,65 @@ export function Sidebar() {
   const [location] = useLocation();
 
   if (!user) return null;
+
+  // Get role-specific navigation items
+  const getNavigation = (): NavItem[] => {
+    const role = user.role;
+    const baseItems: NavItem[] = [
+      { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+    ];
+
+    switch (role) {
+      case "stakeholder":
+        return [
+          ...baseItems,
+          { name: "My Ideas", href: "/my-ideas", icon: Lightbulb },
+          { name: "Projects", href: "/projects", icon: FolderKanban },
+          { name: "Reports", href: "/reports", icon: BarChart3 },
+        ];
+
+      case "director":
+        return [
+          ...baseItems,
+          { name: "Ideas", href: "/ideas", icon: Lightbulb },
+          { name: "Projects", href: "/projects", icon: FolderKanban },
+          { name: "Tasks", href: "/tasks", icon: CheckSquare },
+          { name: "Reports", href: "/reports", icon: TrendingUp },
+        ];
+
+      case "project_manager":
+        return [
+          ...baseItems,
+          { name: "Ideas", href: "/ideas", icon: Lightbulb },
+          { name: "Projects", href: "/projects", icon: FolderKanban },
+          { name: "Task Manager", href: "/task-manager", icon: CheckSquare },
+          { name: "Communication", href: "/communication", icon: MessageSquare },
+        ];
+
+      case "producer":
+        return [
+          ...baseItems,
+          { name: "My Ideas", href: "/my-ideas", icon: Lightbulb },
+          { name: "Projects", href: "/projects", icon: FolderKanban },
+          { name: "Task Manager", href: "/task-manager", icon: CheckSquare },
+          { name: "Notifications", href: "/notifications", icon: MessageSquare },
+        ];
+
+      case "hr":
+        return [
+          ...baseItems,
+          { name: "Ideas", href: "/ideas", icon: Lightbulb },
+          { name: "Checkpoints", href: "/checkpoints", icon: ClipboardList },
+          { name: "Personnel", href: "/personnel", icon: Users },
+          { name: "Evaluations", href: "/evaluations", icon: BarChart3 },
+        ];
+
+      default:
+        return baseItems;
+    }
+  };
+
+  const navigation = getNavigation();
 
   return (
     <aside className="hidden lg:flex lg:w-64 lg:flex-col bg-gray-900 text-white">

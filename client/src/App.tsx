@@ -10,9 +10,7 @@ import { isUnauthorizedError } from "@/lib/authUtils";
 import { useToast } from "@/hooks/use-toast";
 
 // Layout components
-import { Sidebar } from "@/components/layout/sidebar";
-import { Header } from "@/components/layout/header";
-import { MobileNav } from "@/components/layout/mobile-nav";
+import { AppLayout } from "@/components/layout/app-layout";
 
 // Pages
 import Landing from "@/pages/landing";
@@ -25,27 +23,7 @@ import TaskManager from "@/pages/task-manager";
 import Communication from "@/pages/communication";
 import NotFound from "@/pages/not-found";
 
-function AppLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <>
-      {/* Mobile Navigation */}
-      <MobileNav />
-      
-      {/* Desktop Layout */}
-      <div className="flex h-screen">
-        <Sidebar />
-        <div className="flex-1 flex flex-col min-h-0">
-          <Header />
-          <main className="flex-1 overflow-y-auto bg-gray-50 pt-16 pb-16 lg:pt-0 lg:pb-0 custom-scrollbar">
-            <div className="min-h-full">
-              {children}
-            </div>
-          </main>
-        </div>
-      </div>
-    </>
-  );
-}
+
 
 function Router() {
   const { user, isLoading, isAuthenticated } = useAuth();
