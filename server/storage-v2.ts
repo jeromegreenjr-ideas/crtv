@@ -41,6 +41,12 @@ import {
   userProfiles,
   type UserProfile,
   type InsertUserProfile,
+  producerSkillAssessments,
+  type ProducerSkillAssessment,
+  type InsertProducerSkillAssessment,
+  anonymousSubmissions,
+  type AnonymousSubmission,
+  type InsertAnonymousSubmission,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, and, or, desc, ilike, gte, lte, isNull, ne, inArray, asc, sql } from "drizzle-orm";
@@ -49,9 +55,16 @@ import { eq, and, or, desc, ilike, gte, lte, isNull, ne, inArray, asc, sql } fro
 export interface IStorageV2 {
   // User operations
   getUser(id: string): Promise<User | undefined>;
+  getUserByEmail(email: string): Promise<User | undefined>;
+  getUserByUsername(username: string): Promise<User | undefined>;
   upsertUser(user: UpsertUser): Promise<User>;
   getUsersByRole(role: string): Promise<User[]>;
   getAvailableProducers(producerType?: string, minRating?: number): Promise<User[]>;
+  
+  // Anonymous submission operations
+  createAnonymousSubmission(email: string, ideaObjectiveId: number): Promise<void>;
+  linkAnonymousSubmissionToUser(email: string, userId: string): Promise<void>;
+  getAnonymousSubmissionsByEmail(email: string): Promise<any[]>;
   
   // Idea/Objective operations
   getIdeaObjectives(filters?: {
@@ -193,6 +206,16 @@ export class DatabaseStorageV2 implements IStorageV2 {
   // User operations
   async getUser(id: string): Promise<User | undefined> {
     const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
+  }
+
+  async getUserByEmail(email: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.email, email));
+    return user;
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.username, username));
     return user;
   }
 
@@ -1104,6 +1127,60 @@ export class DatabaseStorageV2 implements IStorageV2 {
       level: 1,
       isPublic: true,
     });
+  }
+
+  // Anonymous submission operations
+  async createAnonymousSubmission(email: string, ideaObjectiveId: number): Promise<void> {
+    await db.insert(anonymousSubmissions).values({
+      email,
+      ideaObjectiveId,
+    });
+  }
+
+  async linkAnonymousSubmissionToUser(email: string, userId: string): Promise<void> {
+    // Update anonymous submissions to link them to the new user
+    await db
+      .update(anonymousSubmissions)
+      .set({ 
+        userId, 
+        accountCreated: true, 
+        convertedAt: new Date() 
+      })
+      .where(eq(anonymousSubmissions.email, email));
+
+    // Update the idea objectives to link them to the user
+    const submissions = await db
+      .select()
+      .from(anonymousSubmissions)
+      .where(eq(anonymousSubmissions.email, email));
+
+    for (const submission of submissions) {
+      await db
+        .update(ideaObjectives)
+        .set({ 
+          submittedById: userId, 
+          isAnonymous: false,
+          submitterEmail: null 
+        })
+        .where(eq(ideaObjectives.id, submission.ideaObjectiveId));
+    }
+  }
+
+  async getAnonymousSubmissionsByEmail(email: string): Promise<any[]> {
+    const submissions = await db
+      .select({
+        id: anonymousSubmissions.id,
+        ideaObjectiveId: anonymousSubmissions.ideaObjectiveId,
+        accountCreated: anonymousSubmissions.accountCreated,
+        createdAt: anonymousSubmissions.createdAt,
+        ideaTitle: ideaObjectives.title,
+        ideaDescription: ideaObjectives.description,
+      })
+      .from(anonymousSubmissions)
+      .leftJoin(ideaObjectives, eq(anonymousSubmissions.ideaObjectiveId, ideaObjectives.id))
+      .where(eq(anonymousSubmissions.email, email));
+    
+    return submissions;
   }
 }
 

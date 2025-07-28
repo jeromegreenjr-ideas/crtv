@@ -5,6 +5,7 @@ import { useMutation, useQueryClient, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { AccountCreationModal } from "@/components/auth/account-creation-modal";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -21,6 +22,7 @@ const submissionSchema = z.object({
   targetAudience: z.string().optional(),
   budget: z.string().optional(),
   expectedOutcome: z.string().optional(),
+  email: z.string().email("Please enter a valid email").optional(),
 });
 
 type SubmissionFormData = z.infer<typeof submissionSchema>;
@@ -29,6 +31,9 @@ export default function SubmitIdea() {
   const [selectedType, setSelectedType] = useState<"idea" | "objective">("idea");
   const [assessment, setAssessment] = useState<any>(null);
   const [isAssessing, setIsAssessing] = useState(false);
+  const [showAccountModal, setShowAccountModal] = useState(false);
+  const [submissionResult, setSubmissionResult] = useState<any>(null);
+  const [submitterEmail, setSubmitterEmail] = useState("");
   const { toast } = useToast();
   const queryClient = useQueryClient();
   
@@ -46,6 +51,7 @@ export default function SubmitIdea() {
       targetAudience: "",
       budget: "",
       expectedOutcome: "",
+      email: "",
     },
   });
 
@@ -66,12 +72,24 @@ export default function SubmitIdea() {
       const assessment = await assessmentResponse.json();
       setAssessment(assessment);
       
-      // Then submit to stakeholder endpoint for automatic organization
-      const submissionResponse = await apiRequest("POST", "/api/stakeholder/submit", {
+      // Choose submission endpoint based on authentication
+      const submissionData = {
         ...data,
         type: selectedType,
         assessment,
-      });
+      };
+
+      let submissionResponse;
+      if (user) {
+        // Authenticated user - use stakeholder endpoint
+        submissionResponse = await apiRequest("POST", "/api/stakeholder/submit", submissionData);
+      } else {
+        // Anonymous user - use anonymous endpoint (requires email)
+        if (!data.email) {
+          throw new Error("Email is required for anonymous submissions");
+        }
+        submissionResponse = await apiRequest("POST", "/api/anonymous/submit", submissionData);
+      }
       
       if (!submissionResponse.ok) {
         const errorData = await submissionResponse.json();
@@ -80,14 +98,25 @@ export default function SubmitIdea() {
       
       const result = await submissionResponse.json();
       
-      // Show success message with phase information
-      toast({
-        title: "Success!",
-        description: `Your ${selectedType} has been organized into ${result.projectsCreated} project phases with ${result.totalTasks} tasks created.`,
-      });
+      if (result.requiresAccount) {
+        // Anonymous submission - show account creation modal
+        setSubmissionResult(result);
+        setSubmitterEmail(result.submitterEmail);
+        setShowAccountModal(true);
+        toast({
+          title: "Idea Submitted!",
+          description: "Create an account to track your idea's progress.",
+        });
+      } else {
+        // Authenticated submission - show success with phase information
+        toast({
+          title: "Success!",
+          description: `Your ${selectedType} has been organized into ${result.projectsCreated} project phases with ${result.totalTasks} tasks created.`,
+        });
+        queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/ideas/my-ideas"] });
+      }
       
-      queryClient.invalidateQueries({ queryKey: ["/api/projects"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/ideas/my-ideas"] });
       form.reset();
       setAssessment(null);
     } catch (error) {
@@ -278,6 +307,24 @@ export default function SubmitIdea() {
                   />
                 </div>
 
+                {!user && (
+                  <div>
+                    <Label htmlFor="email">Email Address *</Label>
+                    <Input
+                      id="email"
+                      type="email"
+                      {...form.register("email")}
+                      placeholder="your.email@example.com"
+                    />
+                    {form.formState.errors.email && (
+                      <p className="text-sm text-red-600 mt-1">{form.formState.errors.email.message}</p>
+                    )}
+                    <p className="text-xs text-gray-500 mt-1">
+                      Required for anonymous submissions. Create an account after submitting to track progress.
+                    </p>
+                  </div>
+                )}
+
                 <Button 
                   type="submit" 
                   className="w-full" 
@@ -404,6 +451,14 @@ export default function SubmitIdea() {
           )}
         </div>
       </div>
+
+      {/* Account Creation Modal */}
+      <AccountCreationModal 
+        isOpen={showAccountModal}
+        onClose={() => setShowAccountModal(false)}
+        submitterEmail={submitterEmail}
+        ideaTitle={submissionResult?.ideaObjective?.title}
+      />
     </div>
   );
 }

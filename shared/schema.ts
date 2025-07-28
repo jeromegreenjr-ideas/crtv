@@ -111,10 +111,16 @@ export const onboardingPhaseEnum = pgEnum("onboarding_phase", ["phase_zero", "ph
 export const roleTaggedAsEnum = pgEnum("role_tagged_as", ["producer", "director", "project_manager"]);
 export const producerTierEnum = pgEnum("producer_tier", ["1", "2", "3", "4", "5"]);
 
-// Users table (required for Replit Auth)
+// Authentication method enum
+export const authMethodEnum = pgEnum("auth_method", ["replit", "username_password"]);
+
+// Users table (supports both Replit Auth and username/password)
 export const users = pgTable("users", {
   id: varchar("id").primaryKey().notNull(),
   email: varchar("email").unique(),
+  username: varchar("username").unique(), // For username/password auth
+  passwordHash: varchar("password_hash"), // For username/password auth
+  authMethod: authMethodEnum("auth_method").default("replit"),
   firstName: varchar("first_name"),
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
@@ -126,6 +132,7 @@ export const users = pgTable("users", {
   performanceRating: integer("performance_rating").default(5), // 1-10 scale
   maxActiveProjects: integer("max_active_projects").default(5), // Workload management
   onboardingCompleted: boolean("onboarding_completed").default(false),
+  isAccountPending: boolean("is_account_pending").default(false), // For anonymous submissions
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -136,7 +143,9 @@ export const ideaObjectives = pgTable("idea_objectives", {
   title: varchar("title", { length: 255 }).notNull(),
   description: text("description").notNull(),
   type: ideaObjectiveTypeEnum("type").notNull(), // 'idea' or 'objective'
-  submittedById: varchar("submitted_by_id").references(() => users.id).notNull(),
+  submittedById: varchar("submitted_by_id").references(() => users.id),
+  submitterEmail: varchar("submitter_email"), // For anonymous submissions
+  isAnonymous: boolean("is_anonymous").default(false),
   status: ideaObjectiveStatusEnum("status").default("submitted"),
   currentStage: integer("current_stage").default(1), // 1-5 representing progress
   targetAudience: text("target_audience"),
@@ -364,6 +373,33 @@ export const userProfiles = pgTable("user_profiles", {
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 
+// Producer Skill Assessments table for AI-powered evaluation
+export const producerSkillAssessments = pgTable("producer_skill_assessments", {
+  id: serial("id").primaryKey(),
+  producerId: varchar("producer_id").references(() => users.id).notNull(),
+  skillCategory: producerTypeEnum("skill_category").notNull(), // Maps to 14 producer types
+  aiScore: decimal("ai_score", { precision: 3, scale: 2 }), // 1-10 AI assessment score
+  confidenceLevel: decimal("confidence_level", { precision: 3, scale: 2 }), // AI confidence 0-1
+  assessmentReason: text("assessment_reason"), // AI explanation of scoring
+  workSampleUrl: text("work_sample_url"), // URL to portfolio/sample work
+  workSampleFile: text("work_sample_file"), // Uploaded file path
+  experienceDescription: text("experience_description"), // Text description of experience
+  aiAssessmentRaw: jsonb("ai_assessment_raw"), // Full AI response
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Anonymous Submissions table for tracking pre-account submissions
+export const anonymousSubmissions = pgTable("anonymous_submissions", {
+  id: serial("id").primaryKey(),
+  email: varchar("email").notNull(),
+  ideaObjectiveId: integer("idea_objective_id").references(() => ideaObjectives.id).notNull(),
+  accountCreated: boolean("account_created").default(false),
+  userId: varchar("user_id").references(() => users.id), // Set when account is created
+  createdAt: timestamp("created_at").defaultNow(),
+  convertedAt: timestamp("converted_at"), // When account was created
+});
+
 // Relations
 export const usersRelations = relations(users, ({ many, one }) => ({
   submittedIdeas: many(ideaObjectives),
@@ -568,6 +604,24 @@ export const userProfilesRelations = relations(userProfiles, ({ one }) => ({
   }),
 }));
 
+export const producerSkillAssessmentsRelations = relations(producerSkillAssessments, ({ one }) => ({
+  producer: one(users, {
+    fields: [producerSkillAssessments.producerId],
+    references: [users.id],
+  }),
+}));
+
+export const anonymousSubmissionsRelations = relations(anonymousSubmissions, ({ one }) => ({
+  ideaObjective: one(ideaObjectives, {
+    fields: [anonymousSubmissions.ideaObjectiveId],
+    references: [ideaObjectives.id],
+  }),
+  user: one(users, {
+    fields: [anonymousSubmissions.userId],
+    references: [users.id],
+  }),
+}));
+
 // Zod schemas
 export const insertUserSchema = createInsertSchema(users).omit({
   createdAt: true,
@@ -653,6 +707,20 @@ export const insertUserProfileSchema = createInsertSchema(userProfiles).omit({
   updatedAt: true,
 });
 
+// Producer Skill Assessment Schema
+export const insertProducerSkillAssessmentSchema = createInsertSchema(producerSkillAssessments).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Anonymous Submission Schema
+export const insertAnonymousSubmissionSchema = createInsertSchema(anonymousSubmissions).omit({
+  id: true,
+  createdAt: true,
+  convertedAt: true,
+});
+
 // Types
 export type UpsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;
@@ -682,3 +750,7 @@ export type InsertProducerLevel = z.infer<typeof insertProducerLevelSchema>;
 export type ProducerLevel = typeof producerLevels.$inferSelect;
 export type InsertUserProfile = z.infer<typeof insertUserProfileSchema>;
 export type UserProfile = typeof userProfiles.$inferSelect;
+export type InsertProducerSkillAssessment = z.infer<typeof insertProducerSkillAssessmentSchema>;
+export type ProducerSkillAssessment = typeof producerSkillAssessments.$inferSelect;
+export type InsertAnonymousSubmission = z.infer<typeof insertAnonymousSubmissionSchema>;
+export type AnonymousSubmission = typeof anonymousSubmissions.$inferSelect;

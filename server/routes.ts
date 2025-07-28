@@ -14,6 +14,7 @@ import { createProjectWithWorkflow } from "./services/projectCreation";
 import { projectOrchestrationService } from "./services/projectOrchestration";
 import { insertFeedbackReportSchema } from "@shared/schema";
 import userProfileRoutes from './routes/userProfile';
+import authRoutes from './routes/auth';
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -21,6 +22,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Register sub-routers
   app.use('/api', userProfileRoutes);
+  app.use('/api/auth', authRoutes);
 
   // Auth routes
   app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
@@ -480,10 +482,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Anonymous idea/objective submission endpoint (no auth required)
+  app.post('/api/anonymous/submit', async (req, res) => {
+    try {
+      const { title, description, type, email, targetAudience, budget, expectedOutcome } = req.body;
+      
+      if (!title || !description || !type || !email) {
+        return res.status(400).json({ message: "Title, description, type, and email are required" });
+      }
+      
+      // Create anonymous idea/objective
+      const ideaObjective = await storage.createIdeaObjective({
+        title,
+        description,
+        type: type as "idea" | "objective",
+        submitterEmail: email,
+        isAnonymous: true,
+        targetAudience,
+        budget,
+        expectedOutcomes: expectedOutcome ? [expectedOutcome] : undefined,
+      });
+
+      // Track anonymous submission
+      await storage.createAnonymousSubmission(email, ideaObjective.id);
+      
+      res.status(201).json({ 
+        ideaObjective,
+        message: "Idea submitted successfully! Please create an account to track progress and access project boards.",
+        requiresAccount: true,
+        submitterEmail: email,
+      });
+    } catch (error) {
+      console.error("Error submitting anonymous idea/objective:", error);
+      res.status(500).json({ message: "Failed to submit idea/objective" });
+    }
+  });
+
   // Stakeholder-specific submission endpoint with automatic project phase organization
   app.post('/api/stakeholder/submit', isAuthenticated, async (req, res) => {
     try {
-      const userId = (req.user as any)?.claims?.sub;
+      const userId = (req.user as any)?.claims?.sub || (req as any).session?.userId;
       const user = await storage.getUser(userId);
       
       // Ensure only stakeholders can submit ideas/objectives
