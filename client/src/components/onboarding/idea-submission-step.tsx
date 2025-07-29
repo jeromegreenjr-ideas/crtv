@@ -51,29 +51,25 @@ export function IdeaSubmissionStep({ onSubmissionComplete }: IdeaSubmissionStepP
         ...data,
         type: selectedType,
       });
+      
+      if (!assessmentResponse.ok) {
+        const errorData = await assessmentResponse.json();
+        throw new Error(errorData.message || "Failed to assess idea");
+      }
+      
       const assessment = await assessmentResponse.json();
       setAssessment(assessment);
       
-      // Then submit to stakeholder endpoint for automatic organization
-      const submissionResponse = await apiRequest("POST", "/api/stakeholder/submit", {
-        ...data,
-        type: selectedType,
-        assessment,
-      });
-      const result = await submissionResponse.json();
-      
-      // Show success message with phase information
-      const message = `Your ${selectedType} has been organized into ${result.phase} phase with ${result.tasksCreated} tasks created.`;
-      
+      // Mark submission as complete after successful assessment (enables Next button)
       onSubmissionComplete({ 
         ...data, 
         type: selectedType, 
-        assessment, 
-        project: result.project,
-        message 
+        assessment,
+        message: `Your ${selectedType} has been assessed and is ready for the next step.`
       });
+      
     } catch (error) {
-      console.error("Failed to assess and submit:", error);
+      console.error("Failed to assess idea:", error);
     } finally {
       setIsAssessing(false);
     }
