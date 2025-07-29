@@ -1,8 +1,19 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Lightbulb, Users, Zap, Target } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Lightbulb, Users, Zap, Target, LogIn, UserPlus } from "lucide-react";
+import { AuthModal } from "../components/auth/auth-modal";
 
 export default function Landing() {
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [authMode, setAuthMode] = useState<"login" | "signup">("login");
+
+  const openAuthModal = (mode: "login" | "signup") => {
+    setAuthMode(mode);
+    setAuthModalOpen(true);
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-blue-50 to-purple-50">
       <div className="container mx-auto px-4 py-16">
@@ -89,15 +100,36 @@ export default function Landing() {
               <p className="text-gray-600 mb-6">
                 Join CRTV Studio and experience the future of collaborative project management.
               </p>
-              <Button size="lg" className="bg-primary hover:bg-primary/90">
-                <a href="/api/login" className="text-white">
-                  Get Started
-                </a>
-              </Button>
+              <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
+                <Button 
+                  size="lg" 
+                  variant="outline"
+                  onClick={() => openAuthModal("login")}
+                  className="w-full sm:w-auto"
+                >
+                  <LogIn className="w-4 h-4 mr-2" />
+                  Log In
+                </Button>
+                <Button 
+                  size="lg" 
+                  onClick={() => openAuthModal("signup")}
+                  className="w-full sm:w-auto bg-primary hover:bg-primary/90"
+                >
+                  <UserPlus className="w-4 h-4 mr-2" />
+                  Sign Up
+                </Button>
+              </div>
             </CardContent>
           </Card>
         </div>
       </div>
+
+      {/* Auth Modal */}
+      <AuthModal 
+        isOpen={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        mode={authMode}
+      />
     </div>
   );
 }

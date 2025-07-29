@@ -36,8 +36,16 @@ function Router() {
   const [showOnboarding, setShowOnboarding] = useState(false);
 
   useEffect(() => {
-    if (user && !(user as any).onboardingCompleted) {
-      setShowOnboarding(true);
+    if (user) {
+      // Check if this was a signup intent from landing page
+      const authIntent = localStorage.getItem('authIntent');
+      const hasOnboardingCompleted = (user as any).onboardingCompleted;
+      
+      if (authIntent === 'signup' || !hasOnboardingCompleted) {
+        setShowOnboarding(true);
+        // Clear the authIntent after handling it
+        localStorage.removeItem('authIntent');
+      }
     }
   }, [user]);
 
