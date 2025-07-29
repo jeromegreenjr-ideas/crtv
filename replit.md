@@ -10,6 +10,13 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+**January 29, 2025 - Sprint 2 UI/UX Updates**
+- ✅ Removed duplicate "My Ideas" tab from navigation as it duplicated the Projects functionality
+- ✅ Consolidated stakeholder navigation to have Projects and Reports sections
+- ✅ Fixed submit & create project button operation to properly post projects to database backend
+- ✅ Ensured form submission works correctly for stakeholder role only
+- ✅ Updated all navigation links from /my-ideas to redirect to /projects for consistency
+
 **January 29, 2025 - Sprint 2 Complete: AI-Powered Project Management Module**
 - ✅ AI-powered project orchestration service using ChatGPT to convert approved ideas into structured 5-stage projects
 - ✅ Automated task generation with comprehensive breakdown across idea_inception → launch_market_penetration workflow

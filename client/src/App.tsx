@@ -99,11 +99,7 @@ function Router() {
             <SubmitIdea />
           </AppLayout>
         </Route>
-        <Route path="/my-ideas">
-          <AppLayout>
-            <MyIdeas />
-          </AppLayout>
-        </Route>
+
         <Route path="/projects">
           <AppLayout>
             <MyIdeas />

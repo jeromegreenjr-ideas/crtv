@@ -105,7 +105,7 @@ export function StakeholderDashboard({ user }: StakeholderDashboardProps) {
         <CardHeader>
           <div className="flex items-center justify-between">
             <CardTitle>Your Recent Ideas</CardTitle>
-            <Link href="/my-ideas">
+            <Link href="/projects">
               <Button variant="ghost" size="sm">
                 View All
                 <ArrowRight className="ml-2 h-4 w-4" />

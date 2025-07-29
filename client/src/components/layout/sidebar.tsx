@@ -53,7 +53,6 @@ export function Sidebar() {
       case "stakeholder":
         return [
           ...baseItems,
-          { name: "My Ideas", href: "/my-ideas", icon: Lightbulb },
           { name: "Projects", href: "/projects", icon: FolderKanban },
           { name: "Reports", href: "/reports", icon: BarChart3 },
         ];

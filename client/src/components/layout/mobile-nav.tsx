@@ -101,20 +101,7 @@ export function MobileNav() {
                     </a>
                   </Link>
                   
-                  <Link href="/my-ideas">
-                    <a
-                      onClick={() => setIsOpen(false)}
-                      className={cn(
-                        "flex items-center space-x-3 px-3 py-2 rounded-lg transition-colors",
-                        location === "/my-ideas"
-                          ? "bg-gray-100 text-gray-900"
-                          : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
-                      )}
-                    >
-                      <FileText className="h-5 w-5" />
-                      <span>My Ideas</span>
-                    </a>
-                  </Link>
+
                   
                   <Link href="/project-board">
                     <a
