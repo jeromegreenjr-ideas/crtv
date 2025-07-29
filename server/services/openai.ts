@@ -257,6 +257,136 @@ export async function assessIdeaQuality(
   }
 }
 
+// AI-Powered Producer Skill Assessment
+export async function assessProducerSkills(
+  experienceDescription: string,
+  workSamples: string[], // Array of URLs or file descriptions
+  preferredSkillCategories: string[] = [] // Producer types they're interested in
+): Promise<{
+  overallScore: number;
+  skillScores: Record<string, {
+    score: number;
+    confidence: number;
+    reasoning: string;
+    strengths: string[];
+    improvementAreas: string[];
+  }>;
+  recommendedTier: number;
+  recommendedCategories: string[];
+  feedback: string;
+  nextSteps: string[];
+}> {
+  try {
+    // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
+    const response = await openai.chat.completions.create({
+      model: "gpt-4o",
+      messages: [
+        {
+          role: "system",
+          content: `You are an expert talent assessor specializing in creative and technical skills evaluation. 
+
+SKILL CATEGORIES TO EVALUATE (rate each 1-10):
+- ux_designer: User experience design, research, prototyping
+- graphic_designer: Visual design, typography, color theory
+- brand_designer: Brand identity, visual systems, style guides
+- content_writer: Copywriting, content strategy, SEO writing
+- social_media_manager: Social strategy, community management, analytics
+- seo_specialist: Technical SEO, keyword research, optimization
+- frontend_developer: React, TypeScript, responsive design
+- backend_developer: Node.js, databases, API development
+- fullstack_developer: Full-stack web development
+- video_creator: Video production, editing, motion graphics
+- photographer: Photography, photo editing, lighting
+- copywriter: Creative writing, brand voice, headlines
+- data_analyst: Data analysis, visualization, statistics
+- marketing_strategist: Market analysis, campaign planning, ROI
+
+ASSESSMENT CRITERIA:
+1. Technical proficiency demonstrated in experience
+2. Portfolio quality and depth (if samples provided)
+3. Industry knowledge and best practices understanding
+4. Project complexity and scope handled
+5. Professional growth and learning trajectory
+
+TIER RECOMMENDATIONS (1-5):
+- Tier 1: Beginner (0-2 years, learning fundamentals)
+- Tier 2: Developing (2-4 years, solid basics)
+- Tier 3: Competent (4-6 years, independent work)
+- Tier 4: Advanced (6-10 years, lead projects)
+- Tier 5: Expert (10+ years, industry leader)
+
+Respond in JSON format with detailed skill analysis.`
+        },
+        {
+          role: "user",
+          content: `Please assess this producer's skills:
+
+EXPERIENCE DESCRIPTION:
+${experienceDescription}
+
+WORK SAMPLES:
+${workSamples.length > 0 ? workSamples.join('\n') : 'No work samples provided'}
+
+PREFERRED SKILL AREAS:
+${preferredSkillCategories.length > 0 ? preferredSkillCategories.join(', ') : 'Open to all areas'}
+
+Please provide a comprehensive skill assessment including:
+1. Individual scores (1-10) for relevant skill categories
+2. Confidence levels (0-1) for each assessment
+3. Detailed reasoning for each score
+4. Overall producer tier recommendation (1-5)
+5. Top 3 recommended skill categories for this producer
+6. Specific strengths and improvement areas
+7. Next steps for skill development
+
+Focus on skills where you have enough evidence to make confident assessments.`
+        }
+      ],
+      response_format: { type: "json_object" },
+      temperature: 0.3,
+      max_tokens: 2000
+    });
+
+    const result = JSON.parse(response.choices[0].message.content || '{}');
+    
+    // Normalize and validate the response
+    const skillScores: Record<string, any> = {};
+    
+    // Process each skill category assessment
+    Object.entries(result.skillScores || {}).forEach(([category, assessment]: [string, any]) => {
+      skillScores[category] = {
+        score: Math.max(1, Math.min(10, assessment.score || 5)),
+        confidence: Math.max(0, Math.min(1, assessment.confidence || 0.5)),
+        reasoning: assessment.reasoning || 'No specific reasoning provided',
+        strengths: Array.isArray(assessment.strengths) ? assessment.strengths : [],
+        improvementAreas: Array.isArray(assessment.improvementAreas) ? assessment.improvementAreas : []
+      };
+    });
+
+    // Calculate overall score as weighted average of assessed skills
+    const assessedSkills = Object.values(skillScores);
+    const totalWeightedScore = assessedSkills.reduce((sum: number, skill: any) => 
+      sum + (skill.score * skill.confidence), 0);
+    const totalWeight = assessedSkills.reduce((sum: number, skill: any) => 
+      sum + skill.confidence, 0);
+    const overallScore = totalWeight > 0 ? totalWeightedScore / totalWeight : 5;
+
+    return {
+      overallScore: Math.round(overallScore * 100) / 100,
+      skillScores,
+      recommendedTier: Math.max(1, Math.min(5, result.recommendedTier || 3)),
+      recommendedCategories: Array.isArray(result.recommendedCategories) ? 
+        result.recommendedCategories.slice(0, 3) : [],
+      feedback: result.feedback || 'Assessment completed successfully',
+      nextSteps: Array.isArray(result.nextSteps) ? result.nextSteps : []
+    };
+
+  } catch (error) {
+    console.error('Error assessing producer skills:', error);
+    throw new Error('Failed to assess producer skills');
+  }
+}
+
 export async function generateProjectBrief(
   ideaTitle: string,
   ideaDescription: string,

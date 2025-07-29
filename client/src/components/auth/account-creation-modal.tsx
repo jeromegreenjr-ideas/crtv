@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
+import { ProducerOnboarding } from "../producer/producer-onboarding";
 import { useToast } from "@/hooks/use-toast";
 import {
   Dialog,
@@ -62,6 +63,8 @@ export function AccountCreationModal({
     portfolioUrl: "",
     uploadedFile: null as File | null,
   });
+  const [showSkillAssessment, setShowSkillAssessment] = useState(false);
+  const [skillAssessmentData, setSkillAssessmentData] = useState<any>(null);
   
   const [formData, setFormData] = useState({
     username: "",

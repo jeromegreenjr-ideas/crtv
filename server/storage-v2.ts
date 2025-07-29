@@ -1182,6 +1182,45 @@ export class DatabaseStorageV2 implements IStorageV2 {
     
     return submissions;
   }
+
+  // Producer Skill Assessment methods
+  async createProducerSkillAssessment(assessment: InsertProducerSkillAssessment): Promise<ProducerSkillAssessment> {
+    const [result] = await db.insert(producerSkillAssessments).values(assessment).returning();
+    return result;
+  }
+
+  async getProducerSkillAssessments(producerId: string): Promise<ProducerSkillAssessment[]> {
+    return await db
+      .select()
+      .from(producerSkillAssessments)
+      .where(eq(producerSkillAssessments.producerId, producerId))
+      .orderBy(desc(producerSkillAssessments.createdAt));
+  }
+
+  async getProducerSkillAssessmentsByCategory(producerId: string, skillCategory: string): Promise<ProducerSkillAssessment[]> {
+    return await db
+      .select()
+      .from(producerSkillAssessments)
+      .where(
+        and(
+          eq(producerSkillAssessments.producerId, producerId),
+          eq(producerSkillAssessments.skillCategory, skillCategory)
+        )
+      )
+      .orderBy(desc(producerSkillAssessments.createdAt));
+  }
+
+  async updateProducerSkillAssessment(id: number, updates: Partial<ProducerSkillAssessment>): Promise<ProducerSkillAssessment> {
+    const [result] = await db
+      .update(producerSkillAssessments)
+      .set({
+        ...updates,
+        updatedAt: new Date(),
+      })
+      .where(eq(producerSkillAssessments.id, id))
+      .returning();
+    return result;
+  }
 }
 
 // Export singleton instance

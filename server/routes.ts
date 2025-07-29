@@ -7,9 +7,10 @@ import {
   insertTaskSchema, 
   insertCommentSchema, 
   insertOnboardingProgressSchema,
-  insertNotificationSchema 
+  insertNotificationSchema,
+  insertProducerSkillAssessmentSchema 
 } from "@shared/schema";
-import { assessIdeaQuality, generateProjectBrief, generateTaskSuggestions } from "./services/openai";
+import { assessIdeaQuality, generateProjectBrief, generateTaskSuggestions, assessProducerSkills } from "./services/openai";
 import { createProjectWithWorkflow } from "./services/projectCreation";
 import { projectOrchestrationService } from "./services/projectOrchestration";
 import { insertFeedbackReportSchema } from "@shared/schema";
@@ -486,6 +487,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // AI Producer Skill Assessment route (no auth required for onboarding)
+  app.post('/api/ai/assess-producer-skills', async (req, res) => {
+    try {
+      const { experienceDescription, workSamples, preferredSkillCategories } = req.body;
+      
+      if (!experienceDescription) {
+        return res.status(400).json({ message: "Experience description is required" });
+      }
+      
+      const assessment = await assessProducerSkills(
+        experienceDescription,
+        workSamples || [],
+        preferredSkillCategories || []
+      );
+      
+      res.json(assessment);
+    } catch (error) {
+      console.error("Error assessing producer skills:", error);
+      res.status(500).json({ message: "Failed to assess producer skills" });
+    }
+  });
+
+  // Store producer skill assessment results
+  app.post('/api/producer-skill-assessments', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const validatedData = insertProducerSkillAssessmentSchema.parse({
+        ...req.body,
+        producerId: userId,
+      });
+      
+      const assessment = await storage.createProducerSkillAssessment(validatedData);
+      res.status(201).json(assessment);
+    } catch (error) {
+      console.error("Error creating producer skill assessment:", error);
+      res.status(500).json({ message: "Failed to create skill assessment" });
+    }
+  });
+
+  // Get producer skill assessments
+  app.get('/api/producer-skill-assessments', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const assessments = await storage.getProducerSkillAssessments(userId);
+      res.json(assessments);
+    } catch (error) {
+      console.error("Error fetching producer skill assessments:", error);
+      res.status(500).json({ message: "Failed to fetch skill assessments" });
+    }
+  });
+
   // Anonymous idea/objective submission endpoint (no auth required)
   app.post('/api/anonymous/submit', async (req, res) => {
     try {
@@ -694,7 +746,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const boardData = {
         ideaObjective,
         projects: projectsWithDetails,
-        overallProgress: ideaObjective.completionPercentage || 0,
+        overallProgress: ideaObjective.overallScore || 0,
         currentStage: ideaObjective.currentStage || 1,
       };
       res.json(boardData);
