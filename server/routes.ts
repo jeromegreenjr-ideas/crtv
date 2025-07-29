@@ -824,16 +824,57 @@ export async function registerRoutes(app: Express): Promise<Server> {
       let ideaObjectives;
       if (user?.role === 'stakeholder') {
         // Stakeholders see only their own submissions
-        ideaObjectives = await storage.getIdeaObjectivesBySubmitter(userId);
+        ideaObjectives = await storage.getIdeaObjectives();
+        // Filter by submitter for stakeholders
+        ideaObjectives = ideaObjectives.filter(idea => idea.submittedById === userId);
       } else {
         // Other roles see all idea objectives
-        ideaObjectives = await storage.getAllIdeaObjectives();
+        ideaObjectives = await storage.getIdeaObjectives();
       }
       
       res.json(ideaObjectives);
     } catch (error) {
       console.error("Error fetching idea objectives:", error);
       res.status(500).json({ message: "Failed to fetch idea objectives" });
+    }
+  });
+
+  // My Ideas endpoint for stakeholder dashboard
+  app.get('/api/ideas/my-ideas', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      
+      if (user?.role !== 'stakeholder') {
+        return res.status(403).json({ message: "Access denied. Stakeholder role required." });
+      }
+      
+      // Get stakeholder's ideas with project information
+      const ideaObjectives = await storage.getIdeaObjectives();
+      const userIdeas = ideaObjectives.filter(idea => idea.submittedById === userId);
+      
+      // Enhance with project data
+      const ideasWithProjects = await Promise.all(
+        userIdeas.map(async (idea) => {
+          const projects = await storage.getProjectsByIdeaObjective(idea.id);
+          const totalTasks = projects.reduce((sum, project) => {
+            return sum + (project.taskCount || 0);
+          }, 0);
+          
+          return {
+            ...idea,
+            projects,
+            projectCount: projects.length,
+            totalTasks,
+            overallProgress: idea.currentStage ? (idea.currentStage / 5) * 100 : 0
+          };
+        })
+      );
+      
+      res.json(ideasWithProjects);
+    } catch (error) {
+      console.error("Error fetching my ideas:", error);
+      res.status(500).json({ message: "Failed to fetch your ideas" });
     }
   });
 

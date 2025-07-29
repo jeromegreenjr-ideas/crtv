@@ -25,6 +25,7 @@ import TestRoleSwitch from "@/pages/test-role-switch";
 import Profile from "@/pages/profile";
 import NotFound from "@/pages/not-found";
 import StakeholderProjectBoard from "@/pages/stakeholder-project-board";
+import StakeholderReports from "@/pages/stakeholder-reports";
 import ProducerDashboard from "@/pages/producer-dashboard";
 
 
@@ -101,6 +102,16 @@ function Router() {
         <Route path="/my-ideas">
           <AppLayout>
             <MyIdeas />
+          </AppLayout>
+        </Route>
+        <Route path="/projects">
+          <AppLayout>
+            <MyIdeas />
+          </AppLayout>
+        </Route>
+        <Route path="/reports">
+          <AppLayout>
+            <StakeholderReports />
           </AppLayout>
         </Route>
         <Route path="/project-board">

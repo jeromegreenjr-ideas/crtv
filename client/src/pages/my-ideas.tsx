@@ -298,13 +298,13 @@ export default function MyIdeas() {
   const [selectedProject, setSelectedProject] = useState<any>(null);
   const [detailsOpen, setDetailsOpen] = useState(false);
 
-  const { data: projects = [], isLoading } = useQuery<any[]>({
-    queryKey: ["/api/projects", { search: searchQuery }],
-    enabled: !!user,
+  const { data: ideaObjectives = [], isLoading } = useQuery<any[]>({
+    queryKey: ["/api/ideas/my-ideas"],
+    enabled: !!user && user.role === 'stakeholder',
   });
 
-  // Filter projects created by the current user
-  const myProjects = projects.filter((project: any) => project.sourceId === user?.id);
+  // Use idea objectives directly (already filtered by user on backend)
+  const myProjects = ideaObjectives;
 
   const filteredProjects = myProjects.filter((project: any) => {
     const matchesSearch = project.title.toLowerCase().includes(searchQuery.toLowerCase()) ||

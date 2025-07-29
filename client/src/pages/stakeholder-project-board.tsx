@@ -27,7 +27,7 @@ interface ProjectBoardData {
   currentStage: number;
 }
 
-const stageInfo = {
+const stageInfo: Record<number, { name: string; icon: any; color: string }> = {
   1: { name: "Idea Inception", icon: Lightbulb, color: "bg-blue-50 text-blue-700" },
   2: { name: "Design & Brand", icon: Target, color: "bg-purple-50 text-purple-700" },
   3: { name: "Campaign Development", icon: TrendingUp, color: "bg-orange-50 text-orange-700" },
@@ -49,10 +49,11 @@ export default function StakeholderProjectBoard() {
     mutationFn: async () => {
       return await apiRequest("POST", `/api/ideas/${ideaId}/create-projects`);
     },
-    onSuccess: (data) => {
+    onSuccess: async (response) => {
+      const data = await response.json();
       toast({
         title: "Projects Created Successfully!",
-        description: `Created ${data.totalProjects} project phases with AI-powered task breakdown.`,
+        description: `Created ${data.totalProjects || 'multiple'} project phases with AI-powered task breakdown.`,
       });
       queryClient.invalidateQueries({ queryKey: ["/api/project-board/idea-objective", ideaId] });
     },
@@ -171,13 +172,13 @@ export default function StakeholderProjectBoard() {
               </div>
             </div>
             <div className="text-right">
-              <div className="text-2xl font-bold text-green-600">{overallProgress}%</div>
+              <div className="text-2xl font-bold text-green-600">{boardData?.overallProgress || 0}%</div>
               <div className="text-sm text-gray-500">Overall Progress</div>
             </div>
           </div>
           
           <div className="mt-6">
-            <Progress value={overallProgress} className="h-2" />
+            <Progress value={boardData?.overallProgress || 0} className="h-2" />
             <div className="flex justify-between text-xs text-gray-500 mt-1">
               <span>Project Started</span>
               <span>Completion</span>
@@ -232,7 +233,7 @@ export default function StakeholderProjectBoard() {
                           Key Checkpoints:
                         </div>
                         <div className="space-y-1">
-                          {project.checkpoints.slice(0, 2).map((checkpoint, cpIndex) => (
+                          {project.checkpoints.slice(0, 2).map((checkpoint: any, cpIndex: number) => (
                             <div key={checkpoint.id} className="flex items-center text-xs">
                               <div className={`w-2 h-2 rounded-full mr-2 ${
                                 checkpoint.status === 'completed' ? 'bg-green-500' :
@@ -330,7 +331,7 @@ export default function StakeholderProjectBoard() {
                                   {checkpoint.tasks && checkpoint.tasks.length > 0 && (
                                     <div className="space-y-2">
                                       <div className="text-sm font-medium">Tasks:</div>
-                                      {checkpoint.tasks.map((task) => (
+                                      {checkpoint.tasks.map((task: any) => (
                                         <div key={task.id} className="flex items-center justify-between p-2 bg-gray-50 rounded">
                                           <div className="flex items-center">
                                             <div className={`w-3 h-3 rounded-full mr-3 ${
