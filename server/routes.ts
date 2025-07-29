@@ -523,7 +523,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/ai/assess-idea', isAuthenticated, async (req, res) => {
+  app.post('/api/ai/assess-idea', async (req, res) => {
     try {
       const { title, description, targetAudience, budget, type, expectedOutcome } = req.body;
       

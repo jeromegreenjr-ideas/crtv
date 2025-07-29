@@ -74,7 +74,7 @@ export function OnboardingFlow({ isOpen, onClose }: OnboardingFlowProps) {
   };
 
   const handleRoleChange = (role: string) => {
-    setFormData(prev => ({ ...prev, role }));
+    setFormData(prev => ({ ...prev, role: role as "stakeholder" | "director" | "project_manager" | "producer" | "hr" }));
   };
 
   const handleSubmissionComplete = (submission: any) => {
