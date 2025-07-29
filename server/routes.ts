@@ -1,7 +1,8 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import { storage } from "./storage-clean";
-import { setupAuth, isAuthenticated } from "./replitAuth";
+import { storage } from "./storage-v2";
+import { setupAuthRoutes } from "./routes-auth";
+import { requireAuth } from "./auth-v2";
 import { projectOrchestration } from "./services/project-orchestration";
 import { 
   insertProjectSchema, 
@@ -16,33 +17,21 @@ import { createProjectWithWorkflow } from "./services/projectCreation";
 import { projectOrchestrationService } from "./services/projectOrchestration";
 import { insertFeedbackReportSchema } from "@shared/schema";
 import userProfileRoutes from './routes/userProfile';
-import authRoutes from './routes/auth';
+// Removed old authRoutes import since we're using new custom auth
 import { producerAssessmentService } from "./services/producer-assessment";
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // Auth middleware
-  await setupAuth(app);
+  // Setup custom auth routes
+  setupAuthRoutes(app);
 
   // Register sub-routers
   app.use('/api', userProfileRoutes);
-  app.use('/api/auth', authRoutes);
-
-  // Auth routes
-  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
-    try {
-      const userId = req.user.claims.sub;
-      const user = await storage.getUser(userId);
-      res.json(user);
-    } catch (error) {
-      console.error("Error fetching user:", error);
-      res.status(500).json({ message: "Failed to fetch user" });
-    }
-  });
+  // Remove the old auth routes since they're now handled by setupAuthRoutes
 
   // Debug endpoint to check user role
-  app.get('/api/debug/user-role', isAuthenticated, async (req: any, res) => {
+  app.get('/api/debug/user-role', requireAuth, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId;
       const user = await storage.getUser(userId);
       res.json({
         userId,
@@ -57,9 +46,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Temporary endpoint to set user as stakeholder for testing
-  app.post('/api/debug/set-stakeholder-role', isAuthenticated, async (req: any, res) => {
+  app.post('/api/debug/set-stakeholder-role', requireAuth, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId;
       const user = await storage.upsertUser({
         id: userId,
         role: 'stakeholder'
@@ -75,7 +64,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // User routes
-  app.get('/api/users/:id', isAuthenticated, async (req, res) => {
+  app.get('/api/users/:id', requireAuth, async (req, res) => {
     try {
       const user = await storage.getUser(req.params.id);
       if (!user) {
@@ -88,9 +77,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch('/api/users/:id', isAuthenticated, async (req: any, res) => {
+  app.patch('/api/users/:id', requireAuth, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId;
       if (userId !== req.params.id) {
         return res.status(403).json({ message: "Forbidden" });
       }
@@ -107,9 +96,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Project routes
-  app.get('/api/projects', isAuthenticated, async (req: any, res) => {
+  app.get('/api/projects', requireAuth, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId;
       const { status, search } = req.query;
       
       let projects;
@@ -126,7 +115,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/projects/:id', isAuthenticated, async (req, res) => {
+  app.get('/api/projects/:id', requireAuth, async (req, res) => {
     try {
       const project = await storage.getProject(parseInt(req.params.id));
       if (!project) {
@@ -140,7 +129,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Enhanced workflow route to get complete project with stages and tasks
-  app.get('/api/projects/:id/workflow', isAuthenticated, async (req, res) => {
+  app.get('/api/projects/:id/workflow', requireAuth, async (req, res) => {
     try {
       const projectWorkflow = await storage.getProjectWithWorkflow(parseInt(req.params.id));
       if (!projectWorkflow) {
@@ -153,9 +142,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/projects', isAuthenticated, async (req: any, res) => {
+  app.post('/api/projects', requireAuth, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId;
       const validatedData = insertProjectSchema.parse({
         ...req.body,
         type: req.body.type || "idea" // Default to idea if not specified
@@ -170,9 +159,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch('/api/projects/:id', isAuthenticated, async (req: any, res) => {
+  app.patch('/api/projects/:id', requireAuth, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId;
       const projectId = parseInt(req.params.id);
       
       const existingProject = await storage.getProject(projectId);
@@ -196,9 +185,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete('/api/projects/:id', isAuthenticated, async (req: any, res) => {
+  app.delete('/api/projects/:id', requireAuth, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId;
       const projectId = parseInt(req.params.id);
       
       const existingProject = await storage.getProject(projectId);
@@ -220,9 +209,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Task routes
-  app.get('/api/tasks', isAuthenticated, async (req: any, res) => {
+  app.get('/api/tasks', requireAuth, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId;
       const { projectId, assignedTo, search } = req.query;
       
       let tasks;
@@ -242,7 +231,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/tasks/:id', isAuthenticated, async (req, res) => {
+  app.get('/api/tasks/:id', requireAuth, async (req, res) => {
     try {
       const task = await storage.getTask(parseInt(req.params.id));
       if (!task) {
@@ -255,9 +244,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/tasks', isAuthenticated, async (req: any, res) => {
+  app.post('/api/tasks', requireAuth, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId;
       const validatedData = insertTaskSchema.parse({
         ...req.body,
         assignedBy: userId
@@ -283,9 +272,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch('/api/tasks/:id', isAuthenticated, async (req: any, res) => {
+  app.patch('/api/tasks/:id', requireAuth, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId;
       const taskId = parseInt(req.params.id);
       
       const existingTask = await storage.getTask(taskId);
@@ -309,9 +298,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.delete('/api/tasks/:id', isAuthenticated, async (req: any, res) => {
+  app.delete('/api/tasks/:id', requireAuth, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId;
       const taskId = parseInt(req.params.id);
       
       const existingTask = await storage.getTask(taskId);
@@ -333,7 +322,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Comment routes
-  app.get('/api/comments', isAuthenticated, async (req, res) => {
+  app.get('/api/comments', requireAuth, async (req, res) => {
     try {
       const { projectId, taskId } = req.query;
       const comments = await storage.getComments({
@@ -347,9 +336,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/comments', isAuthenticated, async (req: any, res) => {
+  app.post('/api/comments', requireAuth, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId;
       const validatedData = insertCommentSchema.parse({
         ...req.body,
         userId
@@ -364,9 +353,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Onboarding routes
-  app.get('/api/onboarding/:userId', isAuthenticated, async (req: any, res) => {
+  app.get('/api/onboarding/:userId', requireAuth, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId;
       const targetUserId = req.params.userId;
       
       // Users can only view their own onboarding progress
@@ -383,9 +372,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/onboarding', isAuthenticated, async (req: any, res) => {
+  app.post('/api/onboarding', requireAuth, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId;
       const validatedData = insertOnboardingProgressSchema.parse({
         ...req.body,
         userId
@@ -400,9 +389,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch('/api/onboarding/:id', isAuthenticated, async (req: any, res) => {
+  app.patch('/api/onboarding/:id', requireAuth, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId;
       const progressId = parseInt(req.params.id);
       
       // const progress = await storage.updateOnboardingProgress(progressId, req.body);
@@ -415,9 +404,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Notification routes
-  app.get('/api/notifications', isAuthenticated, async (req: any, res) => {
+  app.get('/api/notifications', requireAuth, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId;
       const { isRead } = req.query;
       const notifications = await storage.getNotifications(
         userId,
@@ -430,7 +419,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch('/api/notifications/:id/read', isAuthenticated, async (req: any, res) => {
+  app.patch('/api/notifications/:id/read', requireAuth, async (req: any, res) => {
     try {
       const notificationId = parseInt(req.params.id);
       await storage.markNotificationAsRead(notificationId);
@@ -441,9 +430,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.patch('/api/notifications/read-all', isAuthenticated, async (req: any, res) => {
+  app.patch('/api/notifications/read-all', requireAuth, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId;
       // await storage.markAllNotificationsAsRead(userId);
       // Placeholder until method is implemented
       res.status(204).send();
@@ -454,9 +443,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Dashboard routes
-  app.get('/api/dashboard/stats', isAuthenticated, async (req: any, res) => {
+  app.get('/api/dashboard/stats', requireAuth, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId;
       const stats = await storage.getUserStats(userId);
       res.json(stats);
     } catch (error) {
@@ -467,9 +456,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // AI routes
   // SPRINT 2: AI-Powered Project Creation from Approved Ideas
-  app.post('/api/ideas/:id/create-projects', isAuthenticated, async (req: any, res) => {
+  app.post('/api/ideas/:id/create-projects', requireAuth, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId;
       const ideaObjectiveId = parseInt(req.params.id);
       
       // Get the idea/objective
@@ -519,7 +508,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Error creating projects from idea:", error);
       res.status(500).json({ 
         message: "Failed to create projects from idea",
-        error: error.message 
+        error: (error as any).message 
       });
     }
   });
@@ -563,16 +552,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       );
       
       res.json(assessment);
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error assessing producer skills:", error);
       res.status(500).json({ message: "Failed to assess producer skills" });
     }
   });
 
   // Store producer skill assessment results
-  app.post('/api/producer-skill-assessments', isAuthenticated, async (req: any, res) => {
+  app.post('/api/producer-skill-assessments', requireAuth, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId;
       const validatedData = insertProducerSkillAssessmentSchema.parse({
         ...req.body,
         producerId: userId,
@@ -587,9 +576,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get producer skill assessments
-  app.get('/api/producer-skill-assessments', isAuthenticated, async (req: any, res) => {
+  app.get('/api/producer-skill-assessments', requireAuth, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId;
       const assessments = await storage.getProducerSkillAssessments(userId);
       res.json(assessments);
     } catch (error) {
@@ -629,10 +618,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update producer performance metrics after task completion
-  app.post('/api/producer/update-performance', isAuthenticated, async (req: any, res) => {
+  app.post('/api/producer/update-performance', requireAuth, async (req: any, res) => {
     try {
       const { taskId, rating, onTime, hadRevisions } = req.body;
-      const producerId = req.user.claims.sub;
+      const producerId = req.session.userId;
 
       if (!taskId || rating === undefined) {
         return res.status(400).json({ message: "Task ID and rating are required" });
@@ -657,7 +646,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get best producer match for a task
-  app.post('/api/producer/find-best-match', isAuthenticated, async (req, res) => {
+  app.post('/api/producer/find-best-match', requireAuth, async (req, res) => {
     try {
       const { requiredType, requiredSkills, taskComplexity } = req.body;
 
@@ -667,7 +656,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      const bestMatch = await producerAssessmentService.findBestProducerForTask({
+      const bestMatch = await producerAssessmentService.findBestMatchForTask({
         producerType: requiredType,
         requiredSkills,
         complexity: taskComplexity || "medium"
@@ -731,7 +720,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Stakeholder-specific submission endpoint with automatic project phase organization
-  app.post('/api/stakeholder/submit', isAuthenticated, async (req, res) => {
+  app.post('/api/stakeholder/submit', requireAuth, async (req, res) => {
     try {
       const userId = (req.user as any)?.claims?.sub || (req as any).session?.userId;
       const user = await storage.getUser(userId);
@@ -775,7 +764,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/ai/generate-brief', isAuthenticated, async (req, res) => {
+  app.post('/api/ai/generate-brief', requireAuth, async (req, res) => {
     try {
       const { title, description, objectives, targetAudience, budget, timeline } = req.body;
       
@@ -791,7 +780,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.post('/api/ai/suggest-tasks', isAuthenticated, async (req: any, res) => {
+  app.post('/api/ai/suggest-tasks', requireAuth, async (req: any, res) => {
     try {
       const { projectTitle, projectDescription, phase, userRole } = req.body;
       
@@ -808,7 +797,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Enhanced task routes for comprehensive workflow
-  app.get('/api/projects/:id/stages', isAuthenticated, async (req, res) => {
+  app.get('/api/projects/:id/stages', requireAuth, async (req, res) => {
     try {
       // Get checkpoints for the project (stages)
       const stages = await storage.getCheckpoints(parseInt(req.params.id));
@@ -819,7 +808,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/projects/:id/objectives', isAuthenticated, async (req, res) => {
+  app.get('/api/projects/:id/objectives', requireAuth, async (req, res) => {
     try {
       // Get the project to find its idea objective
       const project = await storage.getProject(parseInt(req.params.id));
@@ -834,7 +823,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  app.get('/api/projects/:id/enhanced-tasks', isAuthenticated, async (req, res) => {
+  app.get('/api/projects/:id/enhanced-tasks', requireAuth, async (req, res) => {
     try {
       const projectId = parseInt(req.params.id);
       // Get all tasks for the project with checkpoint and assignee details
@@ -860,7 +849,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Project Board endpoints for real-time workflow viewing
-  app.get('/api/project-board/idea-objective/:id', isAuthenticated, async (req, res) => {
+  app.get('/api/project-board/idea-objective/:id', requireAuth, async (req, res) => {
     try {
       const ideaObjectiveId = parseInt(req.params.id);
       // Get the project board view data
@@ -903,9 +892,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Get all idea objectives for a user
-  app.get('/api/idea-objectives', isAuthenticated, async (req: any, res) => {
+  app.get('/api/idea-objectives', requireAuth, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId;
       const user = await storage.getUser(userId);
       
       let ideaObjectives;
@@ -927,9 +916,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // My Ideas endpoint for stakeholder dashboard
-  app.get('/api/ideas/my-ideas', isAuthenticated, async (req: any, res) => {
+  app.get('/api/ideas/my-ideas', requireAuth, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId;
       const user = await storage.getUser(userId);
       
       if (user?.role !== 'stakeholder') {
@@ -945,7 +934,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         userIdeas.map(async (idea) => {
           const projects = await storage.getProjectsByIdeaObjective(idea.id);
           const totalTasks = projects.reduce((sum, project) => {
-            return sum + (project.taskCount || 0);
+            return sum + (project.totalTasks || 0);
           }, 0);
           
           return {
@@ -966,7 +955,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Update task status with progress rollup
-  app.patch('/api/tasks/:id/status', isAuthenticated, async (req: any, res) => {
+  app.patch('/api/tasks/:id/status', requireAuth, async (req: any, res) => {
     try {
       const taskId = parseInt(req.params.id);
       const { status } = req.body;
@@ -1015,9 +1004,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // HR Performance System endpoints
   
   // Submit feedback report for a checkpoint
-  app.post('/api/feedback-report', isAuthenticated, async (req: any, res) => {
+  app.post('/api/feedback-report', requireAuth, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId;
       const user = await storage.getUser(userId);
       
       // Only directors, PMs, and HR can submit feedback
@@ -1067,10 +1056,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Get user performance data
-  app.get('/api/user-performance/:userId', isAuthenticated, async (req: any, res) => {
+  app.get('/api/user-performance/:userId', requireAuth, async (req: any, res) => {
     try {
       const { userId } = req.params;
-      const requestingUserId = req.user.claims.sub;
+      const requestingUserId = req.session.userId;
       const requestingUser = await storage.getUser(requestingUserId);
       
       // Users can view their own performance, or HR/Directors can view anyone's
@@ -1093,10 +1082,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Get all feedback for a checkpoint
-  app.get('/api/checkpoint-feedback/:checkpointId', isAuthenticated, async (req: any, res) => {
+  app.get('/api/checkpoint-feedback/:checkpointId', requireAuth, async (req: any, res) => {
     try {
       const checkpointId = parseInt(req.params.checkpointId);
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId;
       const user = await storage.getUser(userId);
       
       // Check if user has access to this checkpoint
@@ -1134,9 +1123,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Manual override of producer tier (HR only)
-  app.patch('/api/producer-level/:userId', isAuthenticated, async (req: any, res) => {
+  app.patch('/api/producer-level/:userId', requireAuth, async (req: any, res) => {
     try {
-      const requestingUserId = req.user.claims.sub;
+      const requestingUserId = req.session.userId;
       const requestingUser = await storage.getUser(requestingUserId);
       
       // Only HR can manually update producer levels
@@ -1165,10 +1154,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
   
   // Get producers needing feedback for a checkpoint
-  app.get('/api/checkpoint/:checkpointId/feedback-needed', isAuthenticated, async (req: any, res) => {
+  app.get('/api/checkpoint/:checkpointId/feedback-needed', requireAuth, async (req: any, res) => {
     try {
       const checkpointId = parseInt(req.params.checkpointId);
-      const userId = req.user.claims.sub;
+      const userId = req.session.userId;
       const user = await storage.getUser(userId);
       
       // Only directors, PMs, and HR can see who needs feedback

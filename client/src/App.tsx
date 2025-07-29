@@ -58,9 +58,7 @@ function Router() {
           description: "You are logged out. Redirecting to login...",
           variant: "destructive",
         });
-        setTimeout(() => {
-          window.location.href = "/api/login";
-        }, 1000);
+        // User will be redirected to landing page automatically by logout
       }
     };
 

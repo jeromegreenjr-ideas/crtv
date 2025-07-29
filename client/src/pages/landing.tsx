@@ -8,6 +8,7 @@ import { AuthModal } from "../components/auth/auth-modal";
 export default function Landing() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "signup">("login");
+  const [showOnboarding, setShowOnboarding] = useState(false);
 
   const openAuthModal = (mode: "login" | "signup") => {
     setAuthMode(mode);
@@ -129,7 +130,32 @@ export default function Landing() {
         isOpen={authModalOpen}
         onClose={() => setAuthModalOpen(false)}
         mode={authMode}
+        onStartOnboarding={() => setShowOnboarding(true)}
       />
+
+      {/* Onboarding Flow */}
+      {showOnboarding && (
+        <div className="fixed inset-0 bg-white z-50">
+          <div className="p-8">
+            <div className="text-center mb-8">
+              <h1 className="text-3xl font-bold">Welcome to CRTV Studio</h1>
+              <p className="text-gray-600 mt-2">Let's set up your profile and get you started</p>
+            </div>
+            <div className="max-w-md mx-auto">
+              <button 
+                onClick={() => setShowOnboarding(false)}
+                className="text-blue-600 hover:underline"
+              >
+                ← Back to login
+              </button>
+              <p className="mt-4 text-gray-600">
+                Onboarding flow will be implemented here with role selection, skill assessment, 
+                and email/password collection at the end.
+              </p>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
