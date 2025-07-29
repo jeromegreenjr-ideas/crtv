@@ -1,0 +1,215 @@
+🟦 Sprint 3 – Role-Specific Navigation & Page Structure
+🎯 Goal
+Each user type has a tailored tab/navigation experience, surfacing only the most relevant information and actions—enabling seamless progress, communication, and oversight.
+
+1. Directors
+Tabs:
+
+Ideas/Objectives:
+View all submitted ideas/objectives, review quality reports, and approve or reject.
+
+Projects (by idea/stage):
+See a Kanban/accordion/board view: ideas → project phases → checkpoints.
+Can drill down to see which producers are assigned where.
+
+Tasks (by idea):
+View all tasks, grouped by project and phase.
+Ability to filter by assignee, deadline, or status.
+
+Reports:
+High-level briefs and progress reports, organized by idea/project.
+Each brief shows: task/checkpoint completion %, current blockers, team assigned.
+
+Page Focus:
+
+Centralized project and task status.
+
+Quick identification of bottlenecks.
+
+Immediate context for meetings and updates.
+
+2. Project Managers (PMs)
+Tabs:
+
+Ideas/Objectives:
+See all ideas/objectives you’re managing; direct access to kick off project build-out.
+
+Projects (by idea/stage):
+Visual status by phase. Shows assigned directors/producers, next checkpoint, % complete.
+
+Tasks (by idea):
+Overview and deep dive on tasks—filter by producer, status, due date.
+
+Communication:
+Meeting management tab:
+
+Schedules/checklists for:
+
+Stakeholder ↔️ Director (status, approvals)
+
+Creative ↔️ Director (briefings, feedback)
+
+Stakeholder ↔️ PM (project questions)
+
+Internal chat/comments for each checkpoint or project stage.
+
+Page Focus:
+
+Real-time project orchestration.
+
+Communication/meeting workflow.
+
+Rapid handoff and issue resolution.
+
+3. Creatives (Producers)
+Tabs:
+
+Ideas/Objectives:
+Read-only overview of the ideas/projects you’re working on (quick context).
+
+Projects (by idea/stage):
+See all projects you’re assigned to, organized by phase and checkpoint.
+
+For each, view assigned tasks, who’s on the team, upcoming deadlines.
+
+Tasks (by idea):
+Your “command center”: all tasks assigned to you, grouped by project.
+Actionable features:
+
+Update status (In Progress, Needs Review, Complete)
+
+Upload files, submit comments, ask questions
+
+See related checkpoint or phase
+
+Notifications:
+
+Task updates, deadline reminders, meeting invites, feedback/review status.
+
+Real-time (or near real-time) updates as assignments or requirements change.
+
+Page Focus:
+
+Fast task navigation and action.
+
+Minimal clicks to mark progress, upload work, or communicate with the PM/director.
+
+Clear visibility of what’s due, what’s next, and where feedback is pending.
+
+4. HR
+Tabs:
+
+Ideas/Objectives:
+Global view of all ideas/objectives for talent/resource planning.
+
+Checkpoints:
+Review feedback (peer/PM/director) per checkpoint, view completion rates.
+
+Personnel:
+View all users by role, project load, and performance (ratings/feedback).
+
+Evaluation:
+Analyze and filter feedback forms/questionnaires—see producer/PM/director ratings and comments over time.
+
+Page Focus:
+
+Performance monitoring and reporting.
+
+Early detection of team or project risk.
+
+Streamlined evaluation for promotions, tier changes, or intervention.
+
+Platform Producer View (In-Depth Refinement)
+1. Ideas/Objectives
+
+Purpose: Context, not action.
+
+Display:
+
+Project/idea name, summary, current phase, team list (with roles).
+
+Quick filter: “Only my current projects.”
+
+2. Projects (by idea/stage)
+
+Purpose: See each project’s “roadmap.”
+
+Display:
+
+Projects you are assigned to.
+
+Accordion or board view—phases as columns or sections.
+
+For each phase/checkpoint, see:
+
+Tasks assigned to you (highlighted)
+
+Team chat (if enabled)
+
+Due dates, percent complete
+
+PM/Director contact button
+
+3. Tasks (by idea)
+
+Purpose: Command center for all work.
+
+Display:
+
+All assigned tasks, grouped by project/phase.
+
+Quick actions:
+
+Status update (with required confirmation on major steps, e.g., “Ready for Review”)
+
+File upload
+
+Comment/discussion thread
+
+View feedback or requirements
+
+Link to related checkpoint phase
+
+4. Notifications
+
+Purpose: Keep you aware of action items and changes.
+
+Display:
+
+Task assignment/removal
+
+Deadline changes or reminders
+
+New feedback or peer reviews
+
+Meeting invites or reschedules
+
+User Flow for Producer (Summary):
+Receives notification of new task/project assignment
+
+Reviews project roadmap and phase context (Projects tab)
+
+Tackles assigned tasks (Tasks tab):
+
+Marks progress, uploads deliverables, leaves comments as needed
+
+Monitors notifications for feedback, review, or meeting scheduling
+
+(Optionally) Returns to Ideas/Objectives for context on why the project matters
+
+Implementation Plan
+Component-level mapping (for each tab):
+
+Reusable cards for tasks, phases, checkpoints, and comments.
+
+Project board (Kanban or expandable list) for roadmap navigation.
+
+Smart notification feed (with clear type: task, meeting, review).
+
+API endpoints:
+
+Tasks by user, project roadmap, status updates, file upload, feedback submission, notifications fetch.
+
+Mobile-first layout:
+
+Tabs always accessible, with swipe/quick-jump to task detail.
