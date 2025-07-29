@@ -23,6 +23,28 @@ export interface IdeaAssessment {
     deployment: string[];
   };
   checkpoints: string[];
+  // Pricing breakdown for 5 project phases
+  pricingBreakdown: {
+    phase1_inception_validation: PricingPhase;
+    phase2_product_brand_design: PricingPhase;
+    phase3_campaign_development: PricingPhase;
+    phase4_campaign_production: PricingPhase;
+    phase5_launch_market_penetration: PricingPhase;
+    setupFee: number;
+    totalProjectCost: number;
+    paymentStructure: string;
+  };
+  passesThreshold: boolean; // True if overall score >= 7
+}
+
+export interface PricingPhase {
+  phaseName: string;
+  estimatedHours: number;
+  hourlyRate: number;
+  checkpointCount: number;
+  pricePerCheckpoint: number;
+  totalPhasePrice: number;
+  keyDeliverables: string[];
 }
 
 export interface ProjectBrief {
@@ -89,7 +111,16 @@ export async function assessIdeaQuality(
           "development": ["dev task 1", "dev task 2", "dev task 3"],
           "deployment": ["deploy task 1", "deploy task 2", "deploy task 3"]
         },
-        "checkpoints": ["checkpoint 1", "checkpoint 2", "checkpoint 3"]
+        "checkpoints": ["checkpoint 1", "checkpoint 2", "checkpoint 3"],
+        "pricingEstimate": {
+          "phase1_hours": number,
+          "phase2_hours": number,
+          "phase3_hours": number,
+          "phase4_hours": number,
+          "phase5_hours": number,
+          "complexity": "low|medium|high",
+          "taskCount": number
+        }
       }
 
       Rules for phase categorization:
@@ -99,6 +130,15 @@ export async function assessIdeaQuality(
 
       Choose the most appropriate starting phase based on the current state and requirements.
       Break down the ${itemType} into specific tasks for each phase and define key checkpoints.
+      
+      For pricing estimation, estimate hours needed for each of the 5 CRTV project phases:
+      1. Phase 1 - Idea Inception & Validation (market research, feasibility studies)
+      2. Phase 2 - Product & Brand Design (UX/UI, brand identity, prototyping)
+      3. Phase 3 - Campaign Development (strategy, content planning, messaging)
+      4. Phase 4 - Campaign Production (technical implementation, content creation)
+      5. Phase 5 - Launch & Market Penetration (launch execution, performance monitoring)
+      
+      Assess complexity level (low/medium/high) and estimate total task count for setup fee calculation.
     `;
 
     const response = await openai.chat.completions.create({
@@ -119,13 +159,84 @@ export async function assessIdeaQuality(
     });
 
     const result = JSON.parse(response.choices[0].message.content || '{}');
+    const overallScore = Math.max(1, Math.min(10, result.overallScore || 5));
+    
+    // Calculate pricing breakdown based on AI estimates and market rates
+    const pricingEstimate = result.pricingEstimate || {};
+    const baseHourlyRate = 85; // Market rate for professional services
+    const checkpointMultiplier = 2.5; // Multiplier for checkpoint-based pricing
+    
+    // Phase configurations with market-based pricing
+    const phaseConfigs = [
+      {
+        key: 'phase1_inception_validation',
+        name: 'Idea Inception & Validation',
+        hours: pricingEstimate.phase1_hours || 40,
+        checkpoints: 3
+      },
+      {
+        key: 'phase2_product_brand_design',
+        name: 'Product & Brand Design',
+        hours: pricingEstimate.phase2_hours || 60,
+        checkpoints: 4
+      },
+      {
+        key: 'phase3_campaign_development',
+        name: 'Campaign Development & Preparation',
+        hours: pricingEstimate.phase3_hours || 50,
+        checkpoints: 4
+      },
+      {
+        key: 'phase4_campaign_production',
+        name: 'Campaign Production & Execution',
+        hours: pricingEstimate.phase4_hours || 80,
+        checkpoints: 5
+      },
+      {
+        key: 'phase5_launch_market_penetration',
+        name: 'Launch & Market Penetration',
+        hours: pricingEstimate.phase5_hours || 35,
+        checkpoints: 3
+      }
+    ];
+    
+    // Calculate pricing for each phase
+    const pricingBreakdown: any = {};
+    let totalProjectCost = 0;
+    
+    phaseConfigs.forEach(phase => {
+      const totalPhasePrice = phase.hours * baseHourlyRate;
+      const pricePerCheckpoint = totalPhasePrice / phase.checkpoints;
+      
+      pricingBreakdown[phase.key] = {
+        phaseName: phase.name,
+        estimatedHours: phase.hours,
+        hourlyRate: baseHourlyRate,
+        checkpointCount: phase.checkpoints,
+        pricePerCheckpoint: Math.round(pricePerCheckpoint),
+        totalPhasePrice: totalPhasePrice,
+        keyDeliverables: [`${phase.name} deliverables`, 'Progress reviews', 'Quality assessments']
+      };
+      
+      totalProjectCost += totalPhasePrice;
+    });
+    
+    // Calculate setup fee based on complexity and task count
+    const complexity = pricingEstimate.complexity || 'medium';
+    const taskCount = pricingEstimate.taskCount || 25;
+    const complexityMultiplier = complexity === 'high' ? 1.5 : complexity === 'low' ? 0.7 : 1.0;
+    const setupFee = Math.round((taskCount * 50 + 500) * complexityMultiplier);
+    
+    pricingBreakdown.setupFee = setupFee;
+    pricingBreakdown.totalProjectCost = totalProjectCost + setupFee;
+    pricingBreakdown.paymentStructure = 'Setup fee due upon project initiation. Phase payments due upon checkpoint completion.';
     
     return {
       qualityScore: Math.max(1, Math.min(10, result.qualityScore || 5)),
       feasibilityScore: Math.max(1, Math.min(10, result.feasibilityScore || 5)),
       innovationScore: Math.max(1, Math.min(10, result.innovationScore || 5)),
       marketPotential: Math.max(1, Math.min(10, result.marketPotential || 5)),
-      overallScore: Math.max(1, Math.min(10, result.overallScore || 5)),
+      overallScore,
       feedback: result.feedback || 'No feedback provided',
       recommendations: result.recommendations || [],
       risks: result.risks || [],
@@ -136,7 +247,9 @@ export async function assessIdeaQuality(
         development: [],
         deployment: []
       },
-      checkpoints: result.checkpoints || []
+      checkpoints: result.checkpoints || [],
+      pricingBreakdown,
+      passesThreshold: overallScore >= 7
     };
   } catch (error) {
     console.error('Error assessing idea quality:', error);

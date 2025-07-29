@@ -38,7 +38,7 @@ export default function SubmitIdea() {
   const queryClient = useQueryClient();
   
   // Get current user data
-  const { data: user } = useQuery({
+  const { data: user } = useQuery<any>({
     queryKey: ["/api/auth/user"],
   });
 
@@ -99,14 +99,22 @@ export default function SubmitIdea() {
       const result = await submissionResponse.json();
       
       if (result.requiresAccount) {
-        // Anonymous submission - show account creation modal
-        setSubmissionResult(result);
-        setSubmitterEmail(result.submitterEmail);
-        setShowAccountModal(true);
-        toast({
-          title: "Idea Submitted!",
-          description: "Create an account to track your idea's progress.",
-        });
+        // Anonymous submission - check if assessment passes threshold before showing account modal
+        if (assessment.passesThreshold) {
+          setSubmissionResult(result);
+          setSubmitterEmail(result.submitterEmail);
+          setShowAccountModal(true);
+          toast({
+            title: "Great Idea! Account Required",
+            description: "Your idea passed our assessment! Create an account to proceed with project development.",
+          });
+        } else {
+          toast({
+            title: "Needs Improvement",
+            description: "Your idea needs some refinement before we can proceed. Please review the assessment feedback and resubmit.",
+            variant: "destructive",
+          });
+        }
       } else {
         // Authenticated submission - show success with phase information
         toast({
@@ -443,6 +451,69 @@ export default function SubmitIdea() {
                     <h4 className="font-semibold mb-1">Suggested Starting Phase</h4>
                     <p className="text-sm text-blue-700 capitalize">
                       {assessment.suggestedPhase.replace('_', ' ')}
+                    </p>
+                  </div>
+                )}
+
+                {/* Pricing Breakdown - Only visible to stakeholders */}
+                {user && user.role === 'stakeholder' && assessment.pricingBreakdown && (
+                  <div className="bg-green-50 p-4 rounded-lg border border-green-200">
+                    <h4 className="font-semibold mb-3 text-green-800">Project Investment Breakdown</h4>
+                    
+                    {/* Setup Fee */}
+                    <div className="mb-4 p-3 bg-white rounded border">
+                      <div className="flex justify-between items-center">
+                        <span className="font-medium">Setup Fee</span>
+                        <span className="font-bold text-green-700">${assessment.pricingBreakdown.setupFee.toLocaleString()}</span>
+                      </div>
+                      <p className="text-xs text-gray-600 mt-1">Due upon project initiation</p>
+                    </div>
+
+                    {/* Phase Breakdown */}
+                    <div className="space-y-3 mb-4">
+                      {Object.entries(assessment.pricingBreakdown).map(([key, phase]: [string, any]) => {
+                        if (key.startsWith('phase') && phase.phaseName) {
+                          return (
+                            <div key={key} className="p-3 bg-white rounded border">
+                              <div className="flex justify-between items-start mb-2">
+                                <div>
+                                  <h5 className="font-medium text-sm">{phase.phaseName}</h5>
+                                  <p className="text-xs text-gray-600">{phase.estimatedHours}h • {phase.checkpointCount} checkpoints</p>
+                                </div>
+                                <span className="font-bold text-green-700">${phase.totalPhasePrice.toLocaleString()}</span>
+                              </div>
+                              <div className="text-xs text-gray-600">
+                                ${phase.pricePerCheckpoint.toLocaleString()} per checkpoint
+                              </div>
+                            </div>
+                          );
+                        }
+                        return null;
+                      })}
+                    </div>
+
+                    {/* Total */}
+                    <div className="border-t pt-3">
+                      <div className="flex justify-between items-center mb-2">
+                        <span className="font-semibold">Total Project Investment</span>
+                        <span className="font-bold text-xl text-green-700">${assessment.pricingBreakdown.totalProjectCost.toLocaleString()}</span>
+                      </div>
+                      <p className="text-xs text-gray-600">{assessment.pricingBreakdown.paymentStructure}</p>
+                    </div>
+                  </div>
+                )}
+
+                {/* Assessment Threshold Status */}
+                {assessment.passesThreshold !== undefined && (
+                  <div className={`p-3 rounded-lg ${assessment.passesThreshold ? 'bg-green-50 border border-green-200' : 'bg-yellow-50 border border-yellow-200'}`}>
+                    <h4 className={`font-semibold mb-1 ${assessment.passesThreshold ? 'text-green-800' : 'text-yellow-800'}`}>
+                      {assessment.passesThreshold ? 'Ready for Development' : 'Needs Refinement'}
+                    </h4>
+                    <p className={`text-sm ${assessment.passesThreshold ? 'text-green-700' : 'text-yellow-700'}`}>
+                      {assessment.passesThreshold 
+                        ? 'Your idea meets our quality standards and is ready to move forward with project development.'
+                        : 'Please review the feedback and recommendations above before resubmitting your idea.'
+                      }
                     </p>
                   </div>
                 )}
