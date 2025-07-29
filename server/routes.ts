@@ -536,6 +536,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Simple OpenAI test endpoint
+  app.post('/api/ai/test', async (req, res) => {
+    try {
+      console.log('Testing OpenAI connection...');
+      const { OpenAI } = await import('openai');
+      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+      
+      const response = await openai.chat.completions.create({
+        model: "gpt-4o",
+        messages: [{ role: "user", content: "Say hello and return a JSON object with a greeting." }],
+        response_format: { type: "json_object" },
+        max_tokens: 100
+      });
+      
+      console.log('OpenAI test response:', response.choices[0].message.content);
+      res.json({ success: true, response: response.choices[0].message.content });
+    } catch (error) {
+      console.error('OpenAI test failed:', error);
+      res.status(500).json({ error: error.message });
+    }
+  });
+
   // AI Producer Skill Assessment route (no auth required for onboarding)
   app.post('/api/ai/assess-producer-skills', async (req, res) => {
     try {
