@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import { webScrapingService, type ProfileAnalysisResult } from "./web-scraper";
 
 // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
 const openai = new OpenAI({ 
@@ -260,8 +261,9 @@ export async function assessIdeaQuality(
 // AI-Powered Producer Skill Assessment
 export async function assessProducerSkills(
   experienceDescription: string,
-  workSamples: string[], // Array of URLs or file descriptions
-  preferredSkillCategories: string[] = [] // Producer types they're interested in
+  workSamples: string[] = [], // Array of URLs, social media links, or file descriptions
+  preferredSkillCategories: string[] = [], // Producer types they're interested in
+  creativeSpecialization: string = "" // User's primary specialization
 ): Promise<{
   overallScore: number;
   skillScores: Record<string, {
@@ -277,6 +279,32 @@ export async function assessProducerSkills(
   nextSteps: string[];
 }> {
   try {
+    // Step 1: Analyze web profiles if URLs are provided
+    let profileAnalysis: ProfileAnalysisResult | null = null;
+    if (workSamples && workSamples.length > 0) {
+      try {
+        profileAnalysis = await webScrapingService.analyzeMultipleProfiles(
+          workSamples, 
+          creativeSpecialization
+        );
+      } catch (error) {
+        console.warn("Web scraping failed, proceeding with text-only assessment:", error);
+      }
+    }
+
+    // Step 2: Combine profile analysis with experience description
+    let enhancedDescription = experienceDescription;
+    if (profileAnalysis) {
+      enhancedDescription += `\n\nProfile Analysis Results:
+- Professional Summary: ${profileAnalysis.professionalSummary}
+- Skills Identified: ${profileAnalysis.skillsIdentified.join(', ')}
+- Experience Level: ${profileAnalysis.experienceLevel}
+- Work Samples Found: ${profileAnalysis.workSamples.length} items
+${profileAnalysis.workSamples.map(sample => 
+  `  - ${sample.title}: ${sample.description} (Skills: ${sample.skills.join(', ')})`
+).join('\n')}`;
+    }
+
     // the newest OpenAI model is "gpt-4o" which was released May 13, 2024. do not change this unless explicitly requested by the user
     const response = await openai.chat.completions.create({
       model: "gpt-4o",
@@ -322,13 +350,25 @@ Respond in JSON format with detailed skill analysis.`
           content: `Please assess this producer's skills:
 
 EXPERIENCE DESCRIPTION:
-${experienceDescription}
+${enhancedDescription}
 
 WORK SAMPLES:
 ${workSamples.length > 0 ? workSamples.join('\n') : 'No work samples provided'}
 
 PREFERRED SKILL AREAS:
 ${preferredSkillCategories.length > 0 ? preferredSkillCategories.join(', ') : 'Open to all areas'}
+
+CREATIVE SPECIALIZATION:
+${creativeSpecialization}
+
+${profileAnalysis ? `
+PROFILE ANALYSIS RESULTS:
+- Confidence Level: ${profileAnalysis.confidenceScore}/10
+- Experience Level Found: ${profileAnalysis.experienceLevel}
+- Skills Identified: ${profileAnalysis.skillsIdentified.join(', ')}
+- Work Samples Analyzed: ${profileAnalysis.workSamples.length} items
+- Recommendations: ${profileAnalysis.recommendations.join(', ')}
+` : ''}
 
 Please provide a comprehensive skill assessment including:
 1. Individual scores (1-10) for relevant skill categories

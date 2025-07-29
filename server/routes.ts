@@ -539,7 +539,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // AI Producer Skill Assessment route (no auth required for onboarding)
   app.post('/api/ai/assess-producer-skills', async (req, res) => {
     try {
-      const { experienceDescription, workSamples, preferredSkillCategories } = req.body;
+      const { experienceDescription, workSamples, preferredSkillCategories, creativeSpecialization } = req.body;
       
       if (!experienceDescription) {
         return res.status(400).json({ message: "Experience description is required" });
@@ -548,7 +548,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const assessment = await assessProducerSkills(
         experienceDescription,
         workSamples || [],
-        preferredSkillCategories || []
+        preferredSkillCategories || [],
+        creativeSpecialization || ""
       );
       
       res.json(assessment);

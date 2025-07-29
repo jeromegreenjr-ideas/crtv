@@ -52,7 +52,7 @@ const creativeSpecializations = [
 const assessmentSchema = z.object({
   creativeSpecialization: z.string().min(1, "Please select your primary creative specialization"),
   experienceDescription: z.string().min(50, "Please provide at least 50 characters describing your experience"),
-  workSamples: z.array(z.string().url("Please enter valid URLs")).optional(),
+  workSamples: z.array(z.string().min(1, "Please enter valid links to your work")).optional(),
   preferredSkillCategories: z.array(z.string()).min(1, "Please select at least one skill area you're interested in"),
 });
 
@@ -230,13 +230,13 @@ export function SkillAssessmentForm({ onAssessmentComplete, onSkip }: SkillAsses
             <div className="space-y-4">
               <Label>Portfolio / Work Samples (Optional)</Label>
               <p className="text-sm text-gray-600">
-                Share links to your best work to help AI understand your capabilities better.
+                Share links to showcase your work: portfolios, LinkedIn, Behance, GitHub, Instagram, Dribbble, or any professional profiles. Our AI will analyze the content to better understand your capabilities.
               </p>
               
               {workSampleInputs.map((sample, index) => (
                 <div key={index} className="flex gap-2">
                   <Input
-                    placeholder="https://portfolio.com/project or https://github.com/repo"
+                    placeholder="https://linkedin.com/in/yourname or https://behance.net/yourportfolio"
                     value={sample}
                     onChange={(e) => updateWorkSample(index, e.target.value)}
                     className="flex-1"
