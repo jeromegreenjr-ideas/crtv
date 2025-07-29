@@ -1,0 +1,17 @@
+Create the Producer Task Board (Dashboard): Develop a Task Board/Dashboard page for producers. Once tasks are assigned, each producer should be able to log in and see a personalized list of tasks that are assigned to them:
+A list of all tasks the producer is responsible for, including which project it’s part of, the task description, and its current status.
+The producer should be able to update the task status (e.g., mark as In Progress or Completed) and possibly add notes or upload deliverables for the task.
+This page ensures producers know what work they need to do and provides an interface to manage their work. It can be a simple list or a Kanban-style board filtered to their tasks.
+Additionally, if a producer has no assigned tasks yet, the page can indicate that or potentially show a pool of available tasks they could request (if we implement a claim system for unassigned tasks).
+Implement Notification or Alert (if time permits): When tasks are assigned to producers, consider sending an email notification or an in-app alert to inform them. This could be a later enhancement, but it improves communication. For now, even a simple notification icon or list within the app can suffice.
+Back-end API for Tasks: Build the necessary API endpoints in the back-end to support the above:
+Endpoint to create a project and generate tasks (this could be triggered right after idea approval).
+Endpoint to fetch tasks by project (for stakeholder view).
+Endpoint to fetch tasks by assigned producer (for producer dashboard).
+Endpoint to update task status (when producer updates progress).
+Ensure these endpoints interact with the database correctly (this ties in with Sprint 4 on persistence, but we will design them here and fully implement when fixing the DB).
+Project Board for Internal Review (Admin/PM): In addition to stakeholder and producer views, we should acknowledge the need for a project management view (for directors or project managers). The user story mentioned the idea being placed on a board for review by a director after submission. We will create an admin-facing project board that lists all new idea submissions (with their AI idea quality report) for the director to review and officially approve or reject. This is likely a separate page where:
+The admin/director can see incoming ideas (title, submitter info, AI viability score/report) and decide whether to invest effort.
+Once approved, the director or system assigns a Project Manager and triggers the project kickoff (Phase Two in the workflow)【5†】. This could simply mean marking the project as approved and assigned.
+The project then enters the active state where tasks are generated as above and assigned to producers.
+This internal board ensures the Phase Zero (Idea Alignment) and approval step is represented in the app. We will plan this page’s layout (it might not be used by end-users, but it’s important for completeness and testing).
