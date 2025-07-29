@@ -79,6 +79,24 @@ export const producerTypeEnum = pgEnum("producer_type", [
   "marketing_strategist"
 ]);
 
+// Creative specialization enum (14 skill-based options for creatives)
+export const creativeSpecializationEnum = pgEnum("creative_specialization", [
+  "video_editor",
+  "graphic_designer",
+  "web_developer",
+  "copywriter",
+  "ui_ux_designer",
+  "motion_graphics_artist",
+  "social_media_manager",
+  "content_creator",
+  "seo_specialist",
+  "brand_strategist",
+  "photographer",
+  "audio_engineer",
+  "3d_artist",
+  "marketing_analyst"
+]);
+
 // Project status enum
 export const projectStatusEnum = pgEnum("project_status", [
   "not_started", 
@@ -127,6 +145,8 @@ export const users = pgTable("users", {
   role: userRoleEnum("role").default("stakeholder"),
   producerCategory: producerCategoryEnum("producer_category"),
   producerType: producerTypeEnum("producer_type"), // Specific producer role
+  creativeSpecialization: creativeSpecializationEnum("creative_specialization"), // For creative producers
+  skillTier: producerTierEnum("skill_tier").default("3"), // 1-5 tier rating from assessment
   skillTags: jsonb("skill_tags"), // Array of skills for task matching
   availability: boolean("availability").default(true),
   performanceRating: integer("performance_rating").default(5), // 1-10 scale
@@ -378,6 +398,7 @@ export const producerSkillAssessments = pgTable("producer_skill_assessments", {
   id: serial("id").primaryKey(),
   producerId: varchar("producer_id").references(() => users.id).notNull(),
   skillCategory: producerTypeEnum("skill_category").notNull(), // Maps to 14 producer types
+  creativeSpecialization: creativeSpecializationEnum("creative_specialization"), // Specific creative skill
   aiScore: decimal("ai_score", { precision: 3, scale: 2 }), // 1-10 AI assessment score
   confidenceLevel: decimal("confidence_level", { precision: 3, scale: 2 }), // AI confidence 0-1
   assessmentReason: text("assessment_reason"), // AI explanation of scoring
@@ -385,6 +406,18 @@ export const producerSkillAssessments = pgTable("producer_skill_assessments", {
   workSampleFile: text("work_sample_file"), // Uploaded file path
   experienceDescription: text("experience_description"), // Text description of experience
   aiAssessmentRaw: jsonb("ai_assessment_raw"), // Full AI response
+  // Quality effort metrics
+  technicalSkill: integer("technical_skill"), // 1-10 technical proficiency
+  creativity: integer("creativity"), // 1-10 creative approach
+  attentionToDetail: integer("attention_to_detail"), // 1-10 detail orientation
+  problemSolving: integer("problem_solving"), // 1-10 problem-solving ability
+  industryKnowledge: integer("industry_knowledge"), // 1-10 domain expertise
+  overallTier: producerTierEnum("overall_tier"), // Calculated tier 1-5
+  // Task performance tracking
+  tasksCompleted: integer("tasks_completed").default(0),
+  averageTaskRating: decimal("average_task_rating", { precision: 3, scale: 2 }),
+  onTimeDeliveryRate: decimal("on_time_delivery_rate", { precision: 3, scale: 2 }), // 0-1 percentage
+  revisionRate: decimal("revision_rate", { precision: 3, scale: 2 }), // 0-1 percentage
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

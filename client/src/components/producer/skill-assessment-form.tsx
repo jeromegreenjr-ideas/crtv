@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Badge } from "@/components/ui/badge";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { apiRequest } from "@/lib/queryClient";
 import { Loader2, Star, CheckCircle, AlertCircle, Brain } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
@@ -31,7 +32,25 @@ const skillCategories = [
   { value: "marketing_strategist", label: "Marketing Strategist", description: "Market analysis, campaign planning, ROI" },
 ];
 
+const creativeSpecializations = [
+  { value: "video_editor", label: "Video Editor", category: "Media Production" },
+  { value: "graphic_designer", label: "Graphic Designer", category: "Visual Design" },
+  { value: "web_developer", label: "Web Developer", category: "Development" },
+  { value: "copywriter", label: "Copywriter", category: "Content Creation" },
+  { value: "ui_ux_designer", label: "UI/UX Designer", category: "Design" },
+  { value: "motion_graphics_artist", label: "Motion Graphics Artist", category: "Media Production" },
+  { value: "social_media_manager", label: "Social Media Manager", category: "Marketing" },
+  { value: "content_creator", label: "Content Creator", category: "Content Creation" },
+  { value: "seo_specialist", label: "SEO Specialist", category: "Marketing" },
+  { value: "brand_strategist", label: "Brand Strategist", category: "Strategy" },
+  { value: "photographer", label: "Photographer", category: "Media Production" },
+  { value: "audio_engineer", label: "Audio Engineer", category: "Media Production" },
+  { value: "3d_artist", label: "3D Artist", category: "Visual Design" },
+  { value: "marketing_analyst", label: "Marketing Analyst", category: "Marketing" },
+];
+
 const assessmentSchema = z.object({
+  creativeSpecialization: z.string().min(1, "Please select your primary creative specialization"),
   experienceDescription: z.string().min(50, "Please provide at least 50 characters describing your experience"),
   workSamples: z.array(z.string().url("Please enter valid URLs")).optional(),
   preferredSkillCategories: z.array(z.string()).min(1, "Please select at least one skill area you're interested in"),
@@ -67,6 +86,7 @@ export function SkillAssessmentForm({ onAssessmentComplete, onSkip }: SkillAsses
   const form = useForm<AssessmentFormData>({
     resolver: zodResolver(assessmentSchema),
     defaultValues: {
+      creativeSpecialization: "",
       experienceDescription: "",
       workSamples: [],
       preferredSkillCategories: [],
@@ -99,19 +119,30 @@ export function SkillAssessmentForm({ onAssessmentComplete, onSkip }: SkillAsses
     try {
       setIsAssessing(true);
       
-      const response = await apiRequest("POST", "/api/ai/assess-producer-skills", {
-        experienceDescription: data.experienceDescription,
+      // Get current user ID from session/auth
+      const userResponse = await apiRequest("GET", "/api/auth/user");
+      const userData = await userResponse.json();
+      
+      // Use enhanced assessment endpoint with creative specialization
+      const response = await apiRequest("POST", "/api/producer/assess-skills", {
+        producerId: userData.id,
+        specialization: data.creativeSpecialization,
         workSamples: data.workSamples || [],
-        preferredSkillCategories: data.preferredSkillCategories,
+        experience: data.experienceDescription,
       });
 
       const result = await response.json();
-      onAssessmentComplete(result);
       
-      toast({
-        title: "Assessment Complete!",
-        description: "Your skills have been evaluated successfully.",
-      });
+      if (result.success && result.assessment) {
+        onAssessmentComplete(result.assessment);
+        
+        toast({
+          title: "Assessment Complete!",
+          description: "Your skills have been evaluated successfully.",
+        });
+      } else {
+        throw new Error(result.message || "Assessment failed");
+      }
     } catch (error) {
       console.error("Assessment error:", error);
       toast({
@@ -140,6 +171,38 @@ export function SkillAssessmentForm({ onAssessmentComplete, onSkip }: SkillAsses
       <CardContent className="space-y-6">
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            
+            {/* Creative Specialization */}
+            <FormField
+              control={form.control}
+              name="creativeSpecialization"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Creative Specialization</FormLabel>
+                  <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select your primary specialization" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {creativeSpecializations.map((spec) => (
+                        <SelectItem key={spec.value} value={spec.value}>
+                          <div className="flex flex-col">
+                            <span className="font-medium">{spec.label}</span>
+                            <span className="text-xs text-gray-500">{spec.category}</span>
+                          </div>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormDescription>
+                    Choose the creative specialization that best describes your primary expertise.
+                  </FormDescription>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
             
             {/* Experience Description */}
             <FormField

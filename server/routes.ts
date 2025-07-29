@@ -17,6 +17,7 @@ import { projectOrchestrationService } from "./services/projectOrchestration";
 import { insertFeedbackReportSchema } from "@shared/schema";
 import userProfileRoutes from './routes/userProfile';
 import authRoutes from './routes/auth';
+import { producerAssessmentService } from "./services/producer-assessment";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -594,6 +595,92 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching producer skill assessments:", error);
       res.status(500).json({ message: "Failed to fetch skill assessments" });
+    }
+  });
+
+  // Enhanced producer assessment during onboarding with creative specialization
+  app.post('/api/producer/assess-skills', async (req, res) => {
+    try {
+      const { producerId, specialization, workSamples, experience } = req.body;
+      
+      if (!producerId || !specialization || !workSamples) {
+        return res.status(400).json({ 
+          message: "Producer ID, specialization, and work samples are required" 
+        });
+      }
+
+      // Create enhanced skill assessment
+      const assessment = await producerAssessmentService.createSkillAssessment(
+        producerId,
+        specialization,
+        workSamples,
+        experience
+      );
+
+      res.json({
+        success: true,
+        assessment,
+        message: "Skill assessment completed successfully"
+      });
+    } catch (error) {
+      console.error("Error in enhanced producer assessment:", error);
+      res.status(500).json({ message: "Failed to complete skill assessment" });
+    }
+  });
+
+  // Update producer performance metrics after task completion
+  app.post('/api/producer/update-performance', isAuthenticated, async (req: any, res) => {
+    try {
+      const { taskId, rating, onTime, hadRevisions } = req.body;
+      const producerId = req.user.claims.sub;
+
+      if (!taskId || rating === undefined) {
+        return res.status(400).json({ message: "Task ID and rating are required" });
+      }
+
+      await producerAssessmentService.updatePerformanceMetrics(
+        producerId,
+        taskId,
+        rating,
+        onTime || false,
+        hadRevisions || false
+      );
+
+      res.json({
+        success: true,
+        message: "Performance metrics updated successfully"
+      });
+    } catch (error) {
+      console.error("Error updating performance metrics:", error);
+      res.status(500).json({ message: "Failed to update performance metrics" });
+    }
+  });
+
+  // Get best producer match for a task
+  app.post('/api/producer/find-best-match', isAuthenticated, async (req, res) => {
+    try {
+      const { requiredType, requiredSkills, taskComplexity } = req.body;
+
+      if (!requiredType || !requiredSkills) {
+        return res.status(400).json({ 
+          message: "Required type and skills are necessary" 
+        });
+      }
+
+      const bestMatch = await producerAssessmentService.findBestProducerForTask({
+        producerType: requiredType,
+        requiredSkills,
+        complexity: taskComplexity || "medium"
+      });
+
+      res.json({
+        success: true,
+        producer: bestMatch,
+        message: bestMatch ? "Best match found" : "No suitable producer available"
+      });
+    } catch (error) {
+      console.error("Error finding best producer match:", error);
+      res.status(500).json({ message: "Failed to find producer match" });
     }
   });
 
