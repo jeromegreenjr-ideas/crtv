@@ -1,0 +1,46 @@
+Sprint 2: Project Board & Task Assignment System
+Issue: Currently, when an idea is submitted and (presumably) approved, the system does not create or display any follow-up projects or tasks. The Project tab/page is not implemented, and stakeholders cannot see their idea’s progress. Likewise, producers have no “board” showing tasks assigned to them, because tasks are not being generated or saved properly. In the intended workflow, after an idea passes the initial review, it should be broken down into a project with concrete tasks, and those tasks should be assigned to producers (either automatically or by a project manager) and made visible on the respective boards. The design document explicitly mentions that once the project brief is done, “tasks (focused on by producers) are posted to boards based on user views reflecting development, updates, and content”【5†】 – implying that stakeholders and producers each have a view of these tasks. 
+
+Project Sequence Overview (Stages 1–3): after onboarding, the idea is developed through defined stages with categorized tasks (e.g., validation, design, preparation). These categories will be used to generate and assign tasks in the system. Planned Solution: Implement a Project Management module that takes an approved idea and turns it into a set of tasks, then display those tasks on new Project Board pages. This involves:
+Generate Project and Tasks: When a stakeholder’s idea is accepted (after the AI viability check and director review), create a new Project entry in the database for that idea. Then generate a list of Project Tasks under that project. We can leverage AI here as well: using ChatGPT to break the idea or project brief into actionable tasks. Alternatively, if the project brief (Phase Three output) is written by a project manager, the system can take that input. But to automate, we’ll have ChatGPT consider the idea’s details and produce a structured task breakdown. The breakdown should follow the stages and categories defined in the “Project Sequence Overview”:
+Stage 1: Idea Inception & Validation – e.g. tasks like conducting market research, defining user personas【14†】.
+Stage 2: Product & Brand Design – e.g. tasks for logo design, prototype development【14†】.
+Stage 3: Campaign Development & Preparation – e.g. tasks for marketing plan, website setup【14†】.
+Stage 4: Campaign Production & Execution – e.g. tasks for content creation (video, copywriting) and technical integrations【7†】.
+Stage 5: Launch & Market Penetration – e.g. tasks for launch rollout, press outreach, analytics setup【7†】.
+These stages and tasks are outlined in the design docs and will serve as a template for the AI or project manager to create specific tasks tailored to the user’s project.
+Task Data Structure: Define a clear data model for tasks in the database. Each Task should have fields such as:
+id (unique identifier),
+projectId (linking to the parent project),
+stage or category (which stage of the project or what type of task, e.g. "Brand Design", "Marketing", etc.),
+title or description (e.g. “Design logo and brand identity”),
+assignedTo (the user ID of the producer assigned, or null if unassigned),
+status (Not Started, In Progress, Completed, etc.),
+possibly dueDate or priority if needed in future.
+Assign Tasks to Producers: Implement logic to assign each generated task to an appropriate producer. There are a couple of approaches we can use here:
+Automated Matching: Using the producer skill scores from Sprint 1, match tasks to the best-fit producers. For example, tasks in “UX/UI Design” could be assigned to a producer who scored highly in UX design. We can maintain a mapping of the task categories (from the Project Sequence stages) to the skill categories in producer profiles. The system could automatically pick the available producer with the highest score in that category to assign the task. (If no producer is available or auto-assignment is too complex initially, tasks could remain unassigned and be claimed later. But the goal per the prompt is to assign tasks to producers automatically.)
+Manual Assignment by Admin/PM: As an interim solution or fallback, an admin or project manager user could manually assign producers to each task via an admin interface. However, since the user specifically requested automatic population to boards, we will focus on the automated approach for now.
+Create the Stakeholder Project Board Page: Develop a new front-end page (or component) for the Project Board that stakeholders can view. This page will show the project created from their idea, including:
+Project overview info (project name, brief summary, current status).
+A list or board of all tasks associated with the project, likely grouped by stage or status. For clarity, we might group tasks under collapsible headings for Stage 1, Stage 2, etc., or simply show status columns (To Do, In Progress, Done).
+For each task, display its title, category, and the assigned producer’s name (or “Unassigned” if not yet taken). This way the stakeholder can see who is working on what.
+As tasks progress, their status can be updated by the producer or PM, and the stakeholder’s view should reflect those updates (e.g., percentage complete or a simple status label).
+If the stakeholder has multiple projects (multiple ideas submitted), the Project Board page might allow selection of a project to view. Initially, if we assume one idea per stakeholder at a time, we can direct them to their single project’s board.
+Create the Producer Task Board (Dashboard): Develop a Task Board/Dashboard page for producers. Once tasks are assigned, each producer should be able to log in and see a personalized list of tasks that are assigned to them:
+A list of all tasks the producer is responsible for, including which project it’s part of, the task description, and its current status.
+The producer should be able to update the task status (e.g., mark as In Progress or Completed) and possibly add notes or upload deliverables for the task.
+This page ensures producers know what work they need to do and provides an interface to manage their work. It can be a simple list or a Kanban-style board filtered to their tasks.
+Additionally, if a producer has no assigned tasks yet, the page can indicate that or potentially show a pool of available tasks they could request (if we implement a claim system for unassigned tasks).
+Implement Notification or Alert (if time permits): When tasks are assigned to producers, consider sending an email notification or an in-app alert to inform them. This could be a later enhancement, but it improves communication. For now, even a simple notification icon or list within the app can suffice.
+Back-end API for Tasks: Build the necessary API endpoints in the back-end to support the above:
+Endpoint to create a project and generate tasks (this could be triggered right after idea approval).
+Endpoint to fetch tasks by project (for stakeholder view).
+Endpoint to fetch tasks by assigned producer (for producer dashboard).
+Endpoint to update task status (when producer updates progress).
+Ensure these endpoints interact with the database correctly (this ties in with Sprint 4 on persistence, but we will design them here and fully implement when fixing the DB).
+Project Board for Internal Review (Admin/PM): In addition to stakeholder and producer views, we should acknowledge the need for a project management view (for directors or project managers). The user story mentioned the idea being placed on a board for review by a director after submission. We will create an admin-facing project board that lists all new idea submissions (with their AI idea quality report) for the director to review and officially approve or reject. This is likely a separate page where:
+The admin/director can see incoming ideas (title, submitter info, AI viability score/report) and decide whether to invest effort.
+Once approved, the director or system assigns a Project Manager and triggers the project kickoff (Phase Two in the workflow)【5†】. This could simply mean marking the project as approved and assigned.
+The project then enters the active state where tasks are generated as above and assigned to producers.
+This internal board ensures the Phase Zero (Idea Alignment) and approval step is represented in the app. We will plan this page’s layout (it might not be used by end-users, but it’s important for completeness and testing).
+By the end of Sprint 2, the core project management functionality should be in place. Stakeholders will have a Project Board showing their project’s tasks and status, producers will have a Task Dashboard showing what they need to work on, and tasks will be systematically generated and assigned using the AI and profile data. This addresses the gap where projects were not appearing on any board and ensures the “Project” tab becomes a functional part of the app.
