@@ -150,6 +150,11 @@ export function AccountCreationModal({
         portfolioUrl: workSamples.portfolioUrl,
         // File upload would be handled separately
       };
+      
+      // Include skill assessment data if available
+      if (skillAssessmentData) {
+        registerData.skillAssessmentData = skillAssessmentData;
+      }
     }
 
     registerMutation.mutate(registerData);
