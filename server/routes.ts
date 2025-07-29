@@ -1,7 +1,8 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
-import { storage } from "./storage-v2";
+import { storage } from "./storage-clean";
 import { setupAuth, isAuthenticated } from "./replitAuth";
+import { projectOrchestration } from "./services/project-orchestration";
 import { 
   insertProjectSchema, 
   insertTaskSchema, 
@@ -464,6 +465,64 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // AI routes
+  // SPRINT 2: AI-Powered Project Creation from Approved Ideas
+  app.post('/api/ideas/:id/create-projects', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const ideaObjectiveId = parseInt(req.params.id);
+      
+      // Get the idea/objective
+      const ideaObjective = await storage.getIdeaObjective(ideaObjectiveId);
+      if (!ideaObjective) {
+        return res.status(404).json({ message: "Idea/Objective not found" });
+      }
+      
+      // Check if user has permission (stakeholder who submitted or admin roles)
+      const user = await storage.getUser(userId);
+      const canCreateProjects = ideaObjective.submittedById === userId || 
+                               user?.role === "director" || 
+                               user?.role === "project_manager";
+      
+      if (!canCreateProjects) {
+        return res.status(403).json({ message: "Only the idea submitter or admin roles can create projects" });
+      }
+      
+      // Check if projects already exist for this idea
+      const existingProjects = await storage.getProjectsByIdeaObjective(ideaObjectiveId);
+      if (existingProjects.length > 0) {
+        return res.status(400).json({ 
+          message: "Projects already exist for this idea",
+          projects: existingProjects 
+        });
+      }
+      
+      // Trigger AI-powered project creation workflow
+      const result = await projectOrchestration.submitIdeaAndCreateProjectFlow({
+        ideaObjectiveId,
+        ideaTitle: ideaObjective.title,
+        ideaDescription: ideaObjective.description,
+        targetAudience: ideaObjective.targetAudience || undefined,
+        budget: ideaObjective.budget || undefined,
+        timeline: ideaObjective.timeline || undefined
+      });
+      
+      res.status(201).json({
+        message: "Projects created successfully with AI-powered task breakdown and producer assignments",
+        ideaObjective,
+        projects: result.projects,
+        totalProjects: result.projects.length,
+        orchestrationMessage: result.message
+      });
+      
+    } catch (error) {
+      console.error("Error creating projects from idea:", error);
+      res.status(500).json({ 
+        message: "Failed to create projects from idea",
+        error: error.message 
+      });
+    }
+  });
+
   app.post('/api/ai/assess-idea', isAuthenticated, async (req, res) => {
     try {
       const { title, description, targetAudience, budget, type, expectedOutcome } = req.body;

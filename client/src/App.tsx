@@ -24,6 +24,8 @@ import Communication from "@/pages/communication";
 import TestRoleSwitch from "@/pages/test-role-switch";
 import Profile from "@/pages/profile";
 import NotFound from "@/pages/not-found";
+import StakeholderProjectBoard from "@/pages/stakeholder-project-board";
+import ProducerDashboard from "@/pages/producer-dashboard";
 
 
 
@@ -124,6 +126,16 @@ function Router() {
         <Route path="/profile">
           <AppLayout>
             <Profile />
+          </AppLayout>
+        </Route>
+        <Route path="/stakeholder/project-board/:ideaId">
+          <AppLayout>
+            <StakeholderProjectBoard />
+          </AppLayout>
+        </Route>
+        <Route path="/producer/dashboard">
+          <AppLayout>
+            <ProducerDashboard />
           </AppLayout>
         </Route>
         <Route component={NotFound} />
