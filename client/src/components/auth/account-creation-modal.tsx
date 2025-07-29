@@ -30,6 +30,10 @@ interface AccountCreationModalProps {
   onClose: () => void;
   submitterEmail?: string;
   ideaTitle?: string;
+  role?: "stakeholder" | "producer";
+  producerSubRole?: "director" | "project_manager" | "producer" | "hr" | null;
+  ideaObjectiveId?: number | null;
+  assessmentData?: any;
 }
 
 const producerTypes = [
@@ -53,7 +57,11 @@ export function AccountCreationModal({
   isOpen, 
   onClose, 
   submitterEmail, 
-  ideaTitle 
+  ideaTitle,
+  role = "stakeholder",
+  producerSubRole,
+  ideaObjectiveId,
+  assessmentData
 }: AccountCreationModalProps) {
   const [authMode, setAuthMode] = useState<"register" | "login">("register");
   const [accountType, setAccountType] = useState<"stakeholder" | "producer">("stakeholder");

@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Lightbulb, Users, Zap, Target, LogIn, UserPlus } from "lucide-react";
 import { AuthModal } from "../components/auth/auth-modal";
+import { OnboardingFlowV2 } from "../components/onboarding/onboarding-flow-v2";
 
 export default function Landing() {
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -134,28 +135,10 @@ export default function Landing() {
       />
 
       {/* Onboarding Flow */}
-      {showOnboarding && (
-        <div className="fixed inset-0 bg-white z-50">
-          <div className="p-8">
-            <div className="text-center mb-8">
-              <h1 className="text-3xl font-bold">Welcome to CRTV Studio</h1>
-              <p className="text-gray-600 mt-2">Let's set up your profile and get you started</p>
-            </div>
-            <div className="max-w-md mx-auto">
-              <button 
-                onClick={() => setShowOnboarding(false)}
-                className="text-blue-600 hover:underline"
-              >
-                ← Back to login
-              </button>
-              <p className="mt-4 text-gray-600">
-                Onboarding flow will be implemented here with role selection, skill assessment, 
-                and email/password collection at the end.
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
+      <OnboardingFlowV2 
+        isOpen={showOnboarding}
+        onClose={() => setShowOnboarding(false)}
+      />
     </div>
   );
 }

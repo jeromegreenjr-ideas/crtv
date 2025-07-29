@@ -1,12 +1,15 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { MultiStepForm } from "@/components/ui/multi-step-form";
-import { RoleSelection } from "./role-selection";
+import { RoleSelectionPage } from "./role-selection-page";
 import { IdeaSubmissionStep } from "./idea-submission-step";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { SkillAssessmentForm } from "../producer/skill-assessment-form";
+import { AccountCreationModal } from "../auth/account-creation-modal";
+import { Button } from "@/components/ui/button";
+import { ArrowLeft } from "lucide-react";
+import { useLocation } from "wouter";
 
 interface OnboardingFlowProps {
   isOpen: boolean;
