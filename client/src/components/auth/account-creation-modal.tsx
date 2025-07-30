@@ -130,15 +130,10 @@ export function AccountCreationModal({
       
       onClose();
       
-      // Navigate directly to appropriate dashboard based on role
+      // Force a page reload to ensure auth state is properly initialized
+      // This is more reliable than trying to update state and redirect
       setTimeout(() => {
-        if (userData.role === "producer") {
-          window.location.href = "/producer/dashboard";
-        } else if (userData.role === "stakeholder") {
-          window.location.href = "/dashboard";
-        } else {
-          window.location.href = "/";
-        }
+        window.location.reload();
       }, 100);
     },
     onError: (error: any) => {

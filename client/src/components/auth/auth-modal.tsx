@@ -61,15 +61,10 @@ function AuthModal({ isOpen, onClose, mode, onStartOnboarding }: AuthModalProps)
       });
       onClose();
       
-      // Redirect based on role after a short delay to ensure state update
+      // Force a page reload to ensure auth state is properly initialized
+      // This is more reliable than trying to update state and redirect
       setTimeout(() => {
-        if (user.role === "producer") {
-          window.location.href = "/producer/dashboard";
-        } else if (user.role === "stakeholder") {
-          window.location.href = "/dashboard";
-        } else {
-          window.location.href = "/";
-        }
+        window.location.reload();
       }, 100);
     },
     onError: (error: any) => {

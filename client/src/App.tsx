@@ -92,17 +92,28 @@ function Router() {
     );
   }
 
-  // Handle role-based redirects on root path only
+  // Handle authentication and role-based redirects
   useEffect(() => {
-    if (user && window.location.pathname === "/") {
-      // Redirect to appropriate dashboard
-      if (user.role === "producer") {
-        window.location.href = "/producer/dashboard";
-      } else if (user.role === "stakeholder") {
-        window.location.href = "/dashboard";
+    if (!isLoading && user) {
+      const currentPath = window.location.pathname;
+      
+      // Only redirect if on root or auth pages
+      if (currentPath === "/" || currentPath === "/login" || currentPath === "/signup") {
+        // Small delay to ensure state is stable
+        const timer = setTimeout(() => {
+          if (user.role === "producer") {
+            window.location.replace("/producer/dashboard");
+          } else if (user.role === "stakeholder") {
+            window.location.replace("/dashboard");
+          } else {
+            window.location.replace("/dashboard");
+          }
+        }, 100);
+        
+        return () => clearTimeout(timer);
       }
     }
-  }, [user]);
+  }, [user, isLoading]);
 
   return (
     <>
