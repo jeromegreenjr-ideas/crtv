@@ -10,6 +10,7 @@ import {
   comments,
   onboardingProgress,
   notifications,
+  userPreferences,
   type User,
   type UpsertUser,
   type IdeaObjective,
