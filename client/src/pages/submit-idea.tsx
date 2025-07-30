@@ -6,6 +6,7 @@ import { z } from "zod";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { AccountCreationModal } from "@/components/auth/account-creation-modal";
+import { IdeaAssessmentOverlay } from "@/components/stakeholder/idea-assessment-overlay";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,23 +59,31 @@ export default function SubmitIdea() {
   const handleSubmit = async (data: SubmissionFormData) => {
     setIsAssessing(true);
     try {
-      // First get AI assessment
-      const assessmentResponse = await apiRequest("POST", "/api/ai/assess-idea", {
-        ...data,
-        type: selectedType,
+      // The assessment will be handled by the overlay component
+      // Just set the form data for the overlay to use
+      setSubmitterEmail(data.email || "");
+    } catch (error) {
+      console.error("Error starting assessment:", error);
+      setIsAssessing(false);
+      toast({
+        title: "Error",
+        description: "Failed to start idea assessment",
+        variant: "destructive",
       });
-      
-      if (!assessmentResponse.ok) {
-        const errorData = await assessmentResponse.json();
-        throw new Error(errorData.message || "Failed to assess idea");
-      }
-      
-      const assessment = await assessmentResponse.json();
+    }
+  };
+
+  const handleAssessmentComplete = async (assessment: any) => {
+    try {
       setAssessment(assessment);
+      setIsAssessing(false);
+      
+      // Get current form data
+      const formData = form.getValues();
       
       // Choose submission endpoint based on authentication
       const submissionData = {
-        ...data,
+        ...formData,
         type: selectedType,
         assessment,
       };
@@ -85,7 +94,7 @@ export default function SubmitIdea() {
         submissionResponse = await apiRequest("POST", "/api/stakeholder/submit", submissionData);
       } else {
         // Anonymous user - use anonymous endpoint (requires email)
-        if (!data.email) {
+        if (!formData.email) {
           throw new Error("Email is required for anonymous submissions");
         }
         submissionResponse = await apiRequest("POST", "/api/anonymous/submit", submissionData);
@@ -153,6 +162,24 @@ export default function SubmitIdea() {
 
   return (
     <div className="p-6 max-w-6xl mx-auto">
+      {/* Stakeholder Idea Assessment Loading Overlay */}
+      {isAssessing && (
+        <IdeaAssessmentOverlay
+          isVisible={isAssessing}
+          ideaData={{
+            title: form.getValues("title"),
+            description: form.getValues("description"),
+            type: selectedType,
+            targetAudience: form.getValues("targetAudience"),
+            budget: form.getValues("budget"),
+            expectedOutcome: form.getValues("expectedOutcome"),
+            email: form.getValues("email")
+          }}
+          onComplete={handleAssessmentComplete}
+          onCancel={() => setIsAssessing(false)}
+        />
+      )}
+
       <div className="mb-8">
         <h1 className="text-2xl font-bold text-gray-900 mb-2">Submit Your Vision</h1>
         <p className="text-gray-600">

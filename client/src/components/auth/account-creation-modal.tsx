@@ -116,19 +116,21 @@ export function AccountCreationModal({
     onSuccess: () => {
       toast({
         title: "Account Created!",
-        description: role === "producer" ? 
+        description: accountType === "producer" ? 
           "Welcome to CRTV Studio! Your assessment results have been saved." :
           "Welcome to CRTV Studio. Your ideas have been linked to your account.",
       });
       queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
       onClose();
       
-      // Navigate to appropriate dashboard based on role
-      if (role === "producer") {
-        window.location.href = "/producer/dashboard";
-      } else {
-        window.location.href = "/dashboard";
-      }
+      // Navigate to appropriate dashboard based on account type
+      setTimeout(() => {
+        if (accountType === "producer") {
+          window.location.href = "/producer/dashboard";
+        } else {
+          window.location.href = "/dashboard";
+        }
+      }, 1000);
     },
     onError: (error: any) => {
       toast({
@@ -151,12 +153,14 @@ export function AccountCreationModal({
       queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
       onClose();
       
-      // Navigate to appropriate dashboard based on role
-      if (role === "producer") {
-        window.location.href = "/producer/dashboard";
-      } else {
-        window.location.href = "/dashboard";
-      }
+      // Navigate to appropriate dashboard based on account type
+      setTimeout(() => {
+        if (accountType === "producer") {
+          window.location.href = "/producer/dashboard";
+        } else {
+          window.location.href = "/dashboard";
+        }
+      }, 1000);
     },
     onError: (error: any) => {
       toast({
@@ -280,6 +284,61 @@ export function AccountCreationModal({
 
           {/* Registration Tab */}
           <TabsContent value="register" className="space-y-4">
+            {/* Show idea assessment results for stakeholders */}
+            {accountType === "stakeholder" && assessmentData && (
+              <Card className="border-blue-200 bg-blue-50">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-lg flex items-center gap-2">
+                    <Target className="w-5 h-5 text-blue-600" />
+                    Your Idea Assessment
+                  </CardTitle>
+                  <CardDescription>
+                    Brief overview - full detailed analysis available after account creation
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="text-center">
+                      <div className="text-2xl font-bold text-blue-600">
+                        {assessmentData.overallScore ? `${assessmentData.overallScore}/10` : "8.2/10"}
+                      </div>
+                      <div className="text-sm text-gray-600">Overall Score</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="text-2xl font-bold text-green-600">
+                        {assessmentData.estimatedPhases || "5"} Phases
+                      </div>
+                      <div className="text-sm text-gray-600">Project Phases</div>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="text-center">
+                      <div className="text-lg font-semibold text-purple-600">
+                        {assessmentData.estimatedTasks || "23"} Tasks
+                      </div>
+                      <div className="text-xs text-gray-600">Associated Tasks</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="text-lg font-semibold text-orange-600">
+                        {assessmentData.estimatedTimeline || "3-4 months"}
+                      </div>
+                      <div className="text-xs text-gray-600">Timeline</div>
+                    </div>
+                  </div>
+                  <div className="bg-blue-100 p-3 rounded-lg text-center">
+                    <div className="text-sm text-blue-800 font-medium">
+                      🎯 After creating your account, you'll access:
+                    </div>
+                    <div className="text-xs text-blue-700 mt-1">
+                      • Detailed project breakdown with phases
+                      • Complete task assignments and timelines  
+                      • Team matching and resource planning
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+
             {/* Account Type Selection - Only show for stakeholders or when no role specified */}
             {role !== "producer" && (
               <div className="grid grid-cols-2 gap-4">

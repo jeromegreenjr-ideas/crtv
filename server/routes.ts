@@ -692,7 +692,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/producer/assessment/:userId', requireAuth, async (req, res) => {
     try {
       const { userId } = req.params;
-      const assessmentData = await storage.getProducerSkillAssessment(userId);
+      const assessmentData = await storage.getProducerSkillAssessments(userId);
       
       if (!assessmentData) {
         return res.status(404).json({ message: "Assessment data not found" });
