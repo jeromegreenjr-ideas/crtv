@@ -1,6 +1,10 @@
 import { useState, useEffect } from "react";
-import { Card, CardContent } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
+import { ImprovedAssessmentSkeleton } from "@/components/loading/improved-assessment-skeleton";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { 
   Lightbulb, 
   Target, 
@@ -9,18 +13,38 @@ import {
   BarChart3,
   Users,
   Calendar,
-  DollarSign 
+  DollarSign,
+  AlertCircle,
+  X
 } from "lucide-react";
 
 interface IdeaAssessmentOverlayProps {
-  ideaText: string;
+  isVisible: boolean;
+  ideaData: {
+    title: string;
+    description: string;
+    type: string;
+    targetAudience?: string;
+    budget?: string;
+    expectedOutcome?: string;
+    email?: string;
+  };
   onComplete: (assessment: any) => void;
+  onCancel: () => void;
 }
 
-export function IdeaAssessmentOverlay({ ideaText, onComplete }: IdeaAssessmentOverlayProps) {
+export function IdeaAssessmentOverlay({ 
+  isVisible, 
+  ideaData, 
+  onComplete, 
+  onCancel 
+}: IdeaAssessmentOverlayProps) {
   const [progress, setProgress] = useState(0);
   const [currentPhase, setCurrentPhase] = useState(0);
   const [isComplete, setIsComplete] = useState(false);
+  const [hasError, setHasError] = useState(false);
+  const [assessment, setAssessment] = useState<any>(null);
+  const { toast } = useToast();
 
   const assessmentPhases = [
     {
@@ -56,23 +80,59 @@ export function IdeaAssessmentOverlay({ ideaText, onComplete }: IdeaAssessmentOv
   ];
 
   useEffect(() => {
+    if (!isVisible) return;
+
     let timeoutId: NodeJS.Timeout;
     let startTime = Date.now();
     
     const runAssessment = async () => {
-      for (let phase = 0; phase < assessmentPhases.length; phase++) {
-        setCurrentPhase(phase);
+      try {
+        setHasError(false);
         
-        // Animate progress for this phase
-        const phaseStartProgress = (phase / assessmentPhases.length) * 100;
-        const phaseEndProgress = ((phase + 1) / assessmentPhases.length) * 100;
-        const phaseDuration = assessmentPhases[phase].duration;
-        
-        await new Promise(resolve => {
-          const animateProgress = () => {
-            const elapsed = Date.now() - startTime;
-            const phaseElapsed = elapsed - (phase * 1500); // Approximate previous phases
-            const phaseProgress = Math.min(phaseElapsed / phaseDuration, 1);
+        // Start actual AI assessment in parallel with UI animation
+        const assessmentPromise = apiRequest("POST", "/api/ai/assess-idea", {
+          title: ideaData.title,
+          description: ideaData.description,
+          type: ideaData.type,
+          targetAudience: ideaData.targetAudience,
+          budget: ideaData.budget,
+          expectedOutcome: ideaData.expectedOutcome,
+        });
+
+        const assessmentPhases = [
+          { name: "Innovation Analysis", description: "Evaluating creative potential and uniqueness", duration: 1500 },
+          { name: "Market Feasibility", description: "Assessing market demand and competition", duration: 1500 },
+          { name: "Growth Potential", description: "Calculating scalability and revenue opportunities", duration: 1500 },
+          { name: "Resource Planning", description: "Identifying required team and skillsets", duration: 1500 },
+          { name: "Timeline Estimation", description: "Breaking down project phases and milestones", duration: 2000 }
+        ];
+
+        // Animate through phases
+        for (let phase = 0; phase < assessmentPhases.length; phase++) {
+          setCurrentPhase(phase);
+          
+          const phaseStartProgress = (phase / assessmentPhases.length) * 100;
+          const phaseEndProgress = ((phase + 1) / assessmentPhases.length) * 100;
+          const phaseDuration = assessmentPhases[phase].duration;
+          
+          await new Promise<void>(resolve => {
+            const animateProgress = () => {
+              const elapsed = Date.now() - startTime;
+              const phaseElapsed = elapsed - (phase * 1500);
+              const phaseProgress = Math.min(phaseElapsed / phaseDuration, 1);
+              
+              const currentProgress = phaseStartProgress + (phaseProgress * (phaseEndProgress - phaseStartProgress));
+              setProgress(currentProgress);
+              
+              if (phaseProgress < 1) {
+                timeoutId = setTimeout(animateProgress, 50);
+              } else {
+                resolve();
+              }
+            };
+            animateProgress();
+          });
+        }
             const currentProgress = phaseStartProgress + (phaseProgress * (phaseEndProgress - phaseStartProgress));
             
             setProgress(Math.min(currentProgress, 100));

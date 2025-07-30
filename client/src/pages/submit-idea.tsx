@@ -6,7 +6,7 @@ import { z } from "zod";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { AccountCreationModal } from "@/components/auth/account-creation-modal";
-import { IdeaAssessmentOverlay } from "@/components/stakeholder/idea-assessment-overlay";
+import { IdeaAssessmentOverlay } from "@/components/stakeholder/idea-assessment-overlay-v2";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
