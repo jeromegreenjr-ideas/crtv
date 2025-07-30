@@ -130,14 +130,10 @@ export function AccountCreationModal({
       
       onClose();
       
-      // Give React time to process the auth state change, then navigate
+      // Force page reload to reset all app state with new auth
       setTimeout(() => {
-        if (accountType === "producer") {
-          window.location.href = "/producer/dashboard";
-        } else {
-          window.location.href = "/dashboard";
-        }
-      }, 100); // Reduced timeout
+        window.location.reload();
+      }, 100);
     },
     onError: (error: any) => {
       toast({
@@ -167,14 +163,10 @@ export function AccountCreationModal({
       
       onClose();
       
-      // Give React time to process the auth state change, then navigate
+      // Force page reload to reset all app state with new auth
       setTimeout(() => {
-        if (userData.role === "producer") {
-          window.location.href = "/producer/dashboard";
-        } else {
-          window.location.href = "/dashboard";
-        }
-      }, 100); // Reduced timeout and use userData.role
+        window.location.reload();
+      }, 100);
     },
     onError: (error: any) => {
       toast({
