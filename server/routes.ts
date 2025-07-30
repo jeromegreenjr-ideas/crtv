@@ -1,6 +1,9 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
+import { WebSocketServer } from 'ws';
 import { storage } from "./storage-v2";
+import { notificationService } from "./services/notification-service";
+import notificationRoutes from "./routes/notifications";
 import { registerOptimizedRoutes } from './routes-optimized';
 import { setupAuthRoutes } from "./routes-auth";
 import { requireAuth } from "./auth-v2";
@@ -29,6 +32,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   registerOptimizedRoutes(app);
 
   // Register sub-routers
+  app.use('/', notificationRoutes);
   app.use('/api', userProfileRoutes);
   // Remove the old auth routes since they're now handled by setupAuthRoutes
 
@@ -1283,5 +1287,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   const httpServer = createServer(app);
+
+  // Setup WebSocket server for real-time notifications
+  const wss = new WebSocketServer({ 
+    server: httpServer, 
+    path: '/ws',
+    verifyClient: (info) => {
+      // Basic verification - in production, validate auth token
+      return true;
+    }
+  });
+
+  wss.on('connection', (ws, req) => {
+    console.log('WebSocket connection established');
+    
+    // Extract user ID from session or token
+    // For now, using a simple approach - in production, verify JWT or session
+    let userId: number | null = null;
+
+    ws.on('message', (message) => {
+      try {
+        const data = JSON.parse(message.toString());
+        
+        if (data.type === 'auth' && data.userId) {
+          userId = parseInt(data.userId);
+          notificationService.addConnection(userId, ws);
+          ws.send(JSON.stringify({
+            type: 'auth_success',
+            message: 'Connected to notification service'
+          }));
+        }
+      } catch (error) {
+        console.error('WebSocket message parsing error:', error);
+      }
+    });
+
+    ws.on('close', () => {
+      if (userId) {
+        notificationService.removeConnection(userId, ws);
+      }
+      console.log('WebSocket connection closed');
+    });
+
+    ws.on('error', (error) => {
+      console.error('WebSocket error:', error);
+    });
+  });
+
   return httpServer;
 }

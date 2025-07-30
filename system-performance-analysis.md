@@ -309,6 +309,22 @@ interface UserPreferences {
 
 ---
 
+## NETWORK INFRASTRUCTURE NOTES
+
+### Certificate Authority Error Resolution
+**Issue:** ERR_CERT_AUTHORITY_INVALID with Cisco Umbrella Secondary SubCA
+**Root Cause:** Corporate network filtering/DNS service intercepting HTTPS traffic
+**Status:** Application server functioning correctly (HTTP/2 200 responses confirmed)
+**Impact:** No impact on application functionality - network-level filtering only
+
+**Workaround Options:**
+1. Use HTTP instead of HTTPS for development testing
+2. Contact network administrator to whitelist replit.app domains
+3. Use alternative network connection without corporate filtering
+4. Test application functionality through direct API calls
+
+---
+
 ## CONCLUSION
 
 The CRTV Studio platform has evolved into a robust, high-performance system with particular strengths in:

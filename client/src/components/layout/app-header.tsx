@@ -1,6 +1,7 @@
 import { SearchBar } from '@/components/ui/search-bar';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { NotificationCenter } from '@/components/notifications/notification-center';
 import { useAuth } from '@/hooks/useAuth';
 import { Link } from 'wouter';
 import { 
@@ -67,6 +68,8 @@ export function AppHeader() {
                 </Badge>
                 
                 <div className="flex items-center gap-1">
+                  <NotificationCenter />
+                  
                   <Button variant="ghost" size="sm">
                     <Settings className="w-4 h-4" />
                   </Button>
