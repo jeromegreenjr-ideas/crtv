@@ -724,23 +724,177 @@ export class DatabaseStorageV2 implements IStorageV2 {
     return Math.round(totalProgress / ideaProjects.length);
   }
 
-  // Legacy/compatibility methods
+  // Optimized batch loading methods to fix N+1 query problems
+  async getCheckpointsByProjectIds(projectIds: number[]): Promise<Record<number, Checkpoint[]>> {
+    if (projectIds.length === 0) return {};
+    
+    const checkpointsList = await db
+      .select()
+      .from(checkpoints)
+      .where(inArray(checkpoints.projectId, projectIds))
+      .orderBy(checkpoints.order);
+    
+    // Group by project ID
+    const checkpointsMap: Record<number, Checkpoint[]> = {};
+    for (const checkpoint of checkpointsList) {
+      if (!checkpointsMap[checkpoint.projectId]) {
+        checkpointsMap[checkpoint.projectId] = [];
+      }
+      checkpointsMap[checkpoint.projectId].push(checkpoint);
+    }
+    
+    return checkpointsMap;
+  }
+
+  async getTasksByCheckpointIds(checkpointIds: number[]): Promise<Record<number, Task[]>> {
+    if (checkpointIds.length === 0) return {};
+    
+    const tasksList = await db
+      .select()
+      .from(tasks)
+      .where(inArray(tasks.checkpointId, checkpointIds))
+      .orderBy(tasks.createdAt);
+    
+    // Group by checkpoint ID
+    const tasksMap: Record<number, Task[]> = {};
+    for (const task of tasksList) {
+      if (!tasksMap[task.checkpointId]) {
+        tasksMap[task.checkpointId] = [];
+      }
+      tasksMap[task.checkpointId].push(task);
+    }
+    
+    return tasksMap;
+  }
+
+  async getProjectTagsByProjectIds(projectIds: number[]): Promise<Record<number, ProjectTag[]>> {
+    if (projectIds.length === 0) return {};
+    
+    const tagsList = await db
+      .select()
+      .from(projectTags)
+      .where(inArray(projectTags.projectId, projectIds));
+    
+    // Group by project ID
+    const tagsMap: Record<number, ProjectTag[]> = {};
+    for (const tag of tagsList) {
+      if (!tagsMap[tag.projectId]) {
+        tagsMap[tag.projectId] = [];
+      }
+      tagsMap[tag.projectId].push(tag);
+    }
+    
+    return tagsMap;
+  }
+
+  // Search and pagination methods
   async searchProjects(query: string, userId?: string): Promise<Project[]> {
-    // Simple search implementation - can be enhanced later
-    const projects = userId ? await this.getProjectsByUser(userId) : await this.getProjects();
-    return projects.filter(project => 
-      project.phaseTitle.toLowerCase().includes(query.toLowerCase()) ||
-      (project.description && project.description.toLowerCase().includes(query.toLowerCase()))
-    );
+    const queryLower = query.toLowerCase();
+    let dbQuery = db
+      .select()
+      .from(projects)
+      .where(
+        or(
+          ilike(projects.phaseTitle, `%${query}%`),
+          ilike(projects.description, `%${query}%`)
+        )
+      );
+
+    if (userId) {
+      dbQuery = dbQuery.where(eq(projects.stakeholderId, userId));
+    }
+
+    return await dbQuery.orderBy(desc(projects.createdAt)).limit(50);
   }
 
   async searchTasks(query: string, userId?: string): Promise<Task[]> {
-    // Simple search implementation
-    const tasks = userId ? await this.getTasks({ assignedTo: userId }) : await this.getTasks();
-    return tasks.filter(task => 
-      task.title.toLowerCase().includes(query.toLowerCase()) ||
-      (task.description && task.description.toLowerCase().includes(query.toLowerCase()))
-    );
+    let dbQuery = db
+      .select()
+      .from(tasks)
+      .where(
+        or(
+          ilike(tasks.title, `%${query}%`),
+          ilike(tasks.description, `%${query}%`)
+        )
+      );
+
+    if (userId) {
+      dbQuery = dbQuery.where(eq(tasks.assignedTo, userId));
+    }
+
+    return await dbQuery.orderBy(desc(tasks.createdAt)).limit(50);
+  }
+
+  async searchIdeaObjectives(query: string, userId?: string): Promise<IdeaObjective[]> {
+    let dbQuery = db
+      .select()
+      .from(ideaObjectives)
+      .where(
+        or(
+          ilike(ideaObjectives.title, `%${query}%`),
+          ilike(ideaObjectives.description, `%${query}%`)
+        )
+      );
+
+    if (userId) {
+      dbQuery = dbQuery.where(eq(ideaObjectives.submittedById, userId));
+    }
+
+    return await dbQuery.orderBy(desc(ideaObjectives.createdAt)).limit(50);
+  }
+
+  async getPaginatedProjects(options: {
+    stakeholderId?: string;
+    status?: string;
+    limit: number;
+    offset: number;
+    sortBy: string;
+    sortOrder: 'asc' | 'desc';
+  }): Promise<{
+    projects: Project[];
+    total: number;
+    hasMore: boolean;
+  }> {
+    let query = db.select().from(projects);
+    let countQuery = db.select({ count: sql<number>`count(*)` }).from(projects);
+
+    const conditions = [];
+    if (options.stakeholderId) {
+      conditions.push(eq(projects.stakeholderId, options.stakeholderId));
+    }
+    if (options.status) {
+      conditions.push(eq(projects.status, options.status));
+    }
+
+    if (conditions.length > 0) {
+      query = query.where(and(...conditions));
+      countQuery = countQuery.where(and(...conditions));
+    }
+
+    // Apply sorting
+    const sortColumn = projects[options.sortBy as keyof typeof projects] || projects.createdAt;
+    if (options.sortOrder === 'asc') {
+      query = query.orderBy(asc(sortColumn));
+    } else {
+      query = query.orderBy(desc(sortColumn));
+    }
+
+    // Apply pagination
+    query = query.limit(options.limit).offset(options.offset);
+
+    const [projectResults, countResults] = await Promise.all([
+      query,
+      countQuery
+    ]);
+
+    const total = countResults[0]?.count || 0;
+    const hasMore = options.offset + options.limit < total;
+
+    return {
+      projects: projectResults,
+      total,
+      hasMore
+    };
   }
 
   async getUserStats(userId: string): Promise<{

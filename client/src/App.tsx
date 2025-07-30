@@ -27,6 +27,7 @@ import NotFound from "@/pages/not-found";
 import StakeholderProjectBoard from "@/pages/stakeholder-project-board";
 import StakeholderReports from "@/pages/stakeholder-reports";
 import ProducerDashboard from "@/pages/producer-dashboard";
+import OptimizedProjectsPage from "@/pages/optimized-projects";
 
 
 
@@ -110,6 +111,9 @@ function Router() {
           <AppLayout>
             <MyIdeas />
           </AppLayout>
+        </Route>
+        <Route path="/projects/optimized">
+          <OptimizedProjectsPage />
         </Route>
         <Route path="/reports">
           <AppLayout>

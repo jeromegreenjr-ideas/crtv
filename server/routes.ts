@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage-v2";
+import { registerOptimizedRoutes } from './routes-optimized';
 import { setupAuthRoutes } from "./routes-auth";
 import { requireAuth } from "./auth-v2";
 import { projectOrchestration } from "./services/project-orchestration";
@@ -23,6 +24,9 @@ import { producerAssessmentService } from "./services/producer-assessment";
 export async function registerRoutes(app: Express): Promise<Server> {
   // Setup custom auth routes
   setupAuthRoutes(app);
+
+  // Register optimized routes for performance improvements
+  registerOptimizedRoutes(app);
 
   // Register sub-routers
   app.use('/api', userProfileRoutes);
