@@ -536,25 +536,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Simple OpenAI test endpoint
-  app.post('/api/ai/test', async (req, res) => {
+  // Assessment analytics endpoint for monitoring algorithm performance
+  app.get('/api/assessment/analytics', requireAuth, async (req: any, res) => {
     try {
-      console.log('Testing OpenAI connection...');
-      const { OpenAI } = await import('openai');
-      const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+      const { assessmentAnalytics } = await import('./services/assessment-analytics');
+      const insights = assessmentAnalytics.getPerformanceInsights();
+      const recommendations = assessmentAnalytics.getImprovementRecommendations();
       
-      const response = await openai.chat.completions.create({
-        model: "gpt-4o",
-        messages: [{ role: "user", content: "Say hello and return a JSON object with a greeting." }],
-        response_format: { type: "json_object" },
-        max_tokens: 100
+      res.json({
+        performance: insights,
+        recommendations,
+        lastUpdated: new Date().toISOString()
+      });
+    } catch (error) {
+      console.error('Error fetching assessment analytics:', error);
+      res.status(500).json({ error: 'Failed to fetch analytics' });
+    }
+  });
+
+  // Assessment feedback endpoint for user input on assessment quality
+  app.post('/api/assessment/:id/feedback', async (req, res) => {
+    try {
+      const { assessmentAnalytics } = await import('./services/assessment-analytics');
+      const assessmentId = req.params.id;
+      const { accuracy, relevance, completeness, comments } = req.body;
+      
+      if (!accuracy || accuracy < 1 || accuracy > 5) {
+        return res.status(400).json({ message: 'Accuracy rating must be between 1 and 5' });
+      }
+      
+      assessmentAnalytics.recordFeedback(assessmentId, {
+        accuracy: Number(accuracy),
+        relevance: Number(relevance) || 3,
+        completeness: Number(completeness) || 3,
+        comments: comments || ''
       });
       
-      console.log('OpenAI test response:', response.choices[0].message.content);
-      res.json({ success: true, response: response.choices[0].message.content });
+      res.json({ success: true, message: 'Feedback recorded successfully' });
     } catch (error) {
-      console.error('OpenAI test failed:', error);
-      res.status(500).json({ error: error.message });
+      console.error('Error recording assessment feedback:', error);
+      res.status(500).json({ error: 'Failed to record feedback' });
     }
   });
 
@@ -563,21 +584,48 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { experienceDescription, workSamples, preferredSkillCategories, creativeSpecialization } = req.body;
       
-      if (!experienceDescription) {
-        return res.status(400).json({ message: "Experience description is required" });
+      // Enhanced validation with better error messages
+      if (!experienceDescription || experienceDescription.trim().length < 10) {
+        return res.status(400).json({ 
+          message: "Experience description is required and must be at least 10 characters long" 
+        });
       }
       
+      if (!creativeSpecialization || creativeSpecialization.trim() === "") {
+        return res.status(400).json({ 
+          message: "Creative specialization is required" 
+        });
+      }
+      
+      console.log("Processing assessment for specialization:", creativeSpecialization);
+      
       const assessment = await assessProducerSkills(
-        experienceDescription,
+        experienceDescription.trim(),
         workSamples || [],
         preferredSkillCategories || [],
-        creativeSpecialization || ""
+        creativeSpecialization.trim()
       );
       
-      res.json(assessment);
+      // Ensure we always return a valid assessment structure
+      const validatedAssessment = {
+        overallScore: assessment.overallScore || 5,
+        skillScores: assessment.skillScores || {},
+        recommendedTier: assessment.recommendedTier || 3,
+        recommendedCategories: assessment.recommendedCategories || [creativeSpecialization],
+        feedback: assessment.feedback || "Assessment completed successfully",
+        nextSteps: assessment.nextSteps || []
+      };
+      
+      res.json(validatedAssessment);
     } catch (error: any) {
       console.error("Error assessing producer skills:", error);
-      res.status(500).json({ message: "Failed to assess producer skills" });
+      
+      // Return a more informative error response
+      res.status(500).json({ 
+        message: "Failed to assess producer skills",
+        details: error.message,
+        suggestion: "Please try again. If the issue persists, try simplifying your description or removing social media links temporarily."
+      });
     }
   });
 

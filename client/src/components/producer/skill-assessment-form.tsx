@@ -119,35 +119,57 @@ export function SkillAssessmentForm({ onAssessmentComplete, onSkip }: SkillAsses
     try {
       setIsAssessing(true);
       
-      // Get current user ID from session/auth
-      const userResponse = await apiRequest("GET", "/api/auth/user");
-      const userData = await userResponse.json();
+      // Prepare assessment request with correct format
+      const assessmentData = {
+        experienceDescription: data.experienceDescription,
+        creativeSpecialization: data.creativeSpecialization,
+        workSamples: data.workSamples?.filter(url => url.trim() !== "") || [],
+        preferredSkillCategories: data.preferredSkillCategories || []
+      };
+
+      console.log("Submitting assessment with data:", assessmentData);
       
-      // Use enhanced assessment endpoint with creative specialization
-      const response = await apiRequest("POST", "/api/producer/assess-skills", {
-        producerId: userData.id,
-        specialization: data.creativeSpecialization,
-        workSamples: data.workSamples || [],
-        experience: data.experienceDescription,
-      });
+      // Call the correct AI assessment endpoint
+      const response = await apiRequest("POST", "/api/ai/assess-producer-skills", assessmentData);
+
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || `HTTP ${response.status}: Assessment request failed`);
+      }
 
       const result = await response.json();
+      console.log("Assessment result:", result);
       
-      if (result.success && result.assessment) {
-        onAssessmentComplete(result.assessment);
-        
-        toast({
-          title: "Assessment Complete!",
-          description: "Your skills have been evaluated successfully.",
-        });
-      } else {
-        throw new Error(result.message || "Assessment failed");
+      // Validate result structure
+      if (!result.overallScore || !result.skillScores) {
+        console.error("Invalid assessment result structure:", result);
+        throw new Error("Assessment completed but returned invalid data format");
       }
-    } catch (error) {
-      console.error("Assessment error:", error);
+      
+      onAssessmentComplete(result);
+      
       toast({
-        title: "Assessment Failed",
-        description: "There was an error processing your skill assessment. Please try again.",
+        title: "Assessment Complete!",
+        description: `Your overall score is ${result.overallScore.toFixed(1)}/10. Check out your detailed breakdown!`,
+      });
+      
+    } catch (error: any) {
+      console.error("Assessment error:", error);
+      
+      // More detailed error messages for better user experience
+      let errorMessage = "There was an error processing your skill assessment. Please try again.";
+      
+      if (error.message?.includes("Experience description is required")) {
+        errorMessage = "Please provide a description of your experience (at least 50 characters).";
+      } else if (error.message?.includes("network") || error.message?.includes("fetch")) {
+        errorMessage = "Network connection issue. Please check your internet and try again.";
+      } else if (error.message?.includes("timeout")) {
+        errorMessage = "Assessment is taking longer than expected. Please try again.";
+      }
+      
+      toast({
+        title: "Assessment Failed", 
+        description: errorMessage,
         variant: "destructive",
       });
     } finally {
