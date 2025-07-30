@@ -688,6 +688,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get producer assessment data for dashboard
+  app.get('/api/producer/assessment/:userId', requireAuth, async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const assessmentData = await storage.getProducerSkillAssessment(userId);
+      
+      if (!assessmentData) {
+        return res.status(404).json({ message: "Assessment data not found" });
+      }
+
+      res.json(assessmentData);
+    } catch (error) {
+      console.error("Error fetching producer assessment:", error);
+      res.status(500).json({ message: "Failed to fetch assessment data" });
+    }
+  });
+
   // Update producer performance metrics after task completion
   app.post('/api/producer/update-performance', requireAuth, async (req: any, res) => {
     try {

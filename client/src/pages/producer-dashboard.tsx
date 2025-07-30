@@ -17,10 +17,13 @@ import {
   PlayCircle,
   PauseCircle,
   AlertCircle,
-  Upload
+  Upload,
+  TrendingUp,
+  BarChart3
 } from "lucide-react";
 import { useState } from "react";
 import { useAuth } from "@/hooks/useAuth";
+import { AssessmentResultsDashboard } from "@/components/producer/assessment-results-dashboard";
 
 interface Task {
   id: number;
@@ -69,9 +72,19 @@ export default function ProducerDashboard() {
     queryKey: ["/api/tasks", user?.id],
     queryFn: async () => {
       const response = await apiRequest("GET", `/api/tasks?assignedTo=${user?.id}`);
-      return response;
+      return await response.json();
     },
     enabled: !!user?.id,
+  });
+
+  // Fetch producer assessment data
+  const { data: assessmentData } = useQuery({
+    queryKey: ["/api/producer/assessment", user?.id],
+    queryFn: async () => {
+      const response = await apiRequest("GET", `/api/producer/assessment/${user?.id}`);
+      return await response.json();
+    },
+    enabled: !!user?.id && user?.role === "producer",
   });
 
   const updateTaskMutation = useMutation({
@@ -120,7 +133,7 @@ export default function ProducerDashboard() {
   };
 
   const getTasksByStatus = (status: string) => {
-    return tasks.filter(task => task.status === status);
+    return tasks.filter((task: Task) => task.status === status);
   };
 
   const getStatusColor = (status: string) => {
@@ -128,8 +141,8 @@ export default function ProducerDashboard() {
   };
 
   const totalTasks = tasks.length;
-  const completedTasks = tasks.filter(t => t.status === "completed").length;
-  const inProgressTasks = tasks.filter(t => t.status === "in_progress").length;
+  const completedTasks = tasks.filter((t: Task) => t.status === "completed").length;
+  const inProgressTasks = tasks.filter((t: Task) => t.status === "in_progress").length;
   const completionRate = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
 
   if (isLoading) {
@@ -209,43 +222,61 @@ export default function ProducerDashboard() {
           </Card>
         </div>
 
-        {/* Task Management Interface */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Task Lists */}
-          <div className="lg:col-span-2 space-y-6">
-            <Tabs defaultValue="all" className="w-full">
-              <TabsList className="grid grid-cols-4 w-full">
-                <TabsTrigger value="all">All Tasks ({totalTasks})</TabsTrigger>
-                <TabsTrigger value="assigned">Assigned ({getTasksByStatus("assigned").length})</TabsTrigger>
-                <TabsTrigger value="in_progress">Active ({inProgressTasks})</TabsTrigger>
-                <TabsTrigger value="review">Review ({getTasksByStatus("review").length})</TabsTrigger>
-              </TabsList>
-              
-              <TabsContent value="all" className="space-y-4">
-                {tasks.map((task) => (
-                  <TaskCard 
-                    key={task.id} 
-                    task={task} 
-                    onSelect={setSelectedTask}
-                    isSelected={selectedTask?.id === task.id}
-                  />
-                ))}
-              </TabsContent>
-              
-              {["assigned", "in_progress", "review"].map((status) => (
-                <TabsContent key={status} value={status} className="space-y-4">
-                  {getTasksByStatus(status).map((task) => (
-                    <TaskCard 
-                      key={task.id} 
-                      task={task} 
-                      onSelect={setSelectedTask}
-                      isSelected={selectedTask?.id === task.id}
-                    />
+        {/* Main Dashboard Tabs */}
+        <Tabs defaultValue="tasks" className="w-full">
+          <TabsList className="grid grid-cols-3 w-full max-w-md">
+            <TabsTrigger value="tasks" className="flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4" />
+              Tasks
+            </TabsTrigger>
+            <TabsTrigger value="assessment" className="flex items-center gap-2">
+              <BarChart3 className="w-4 h-4" />
+              Assessment
+            </TabsTrigger>
+            <TabsTrigger value="performance" className="flex items-center gap-2">
+              <TrendingUp className="w-4 h-4" />
+              Performance
+            </TabsTrigger>
+          </TabsList>
+
+          {/* Tasks Tab */}
+          <TabsContent value="tasks" className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+              {/* Task Lists */}
+              <div className="lg:col-span-2 space-y-6">
+                <Tabs defaultValue="all" className="w-full">
+                  <TabsList className="grid grid-cols-4 w-full">
+                    <TabsTrigger value="all">All Tasks ({totalTasks})</TabsTrigger>
+                    <TabsTrigger value="assigned">Assigned ({getTasksByStatus("assigned").length})</TabsTrigger>
+                    <TabsTrigger value="in_progress">Active ({inProgressTasks})</TabsTrigger>
+                    <TabsTrigger value="review">Review ({getTasksByStatus("review").length})</TabsTrigger>
+                  </TabsList>
+                  
+                  <TabsContent value="all" className="space-y-4">
+                    {tasks.map((task: Task) => (
+                      <TaskCard 
+                        key={task.id} 
+                        task={task} 
+                        onSelect={setSelectedTask}
+                        isSelected={selectedTask?.id === task.id}
+                      />
+                    ))}
+                  </TabsContent>
+                  
+                  {["assigned", "in_progress", "review"].map((status) => (
+                    <TabsContent key={status} value={status} className="space-y-4">
+                      {getTasksByStatus(status).map((task: Task) => (
+                        <TaskCard 
+                          key={task.id} 
+                          task={task} 
+                          onSelect={setSelectedTask}
+                          isSelected={selectedTask?.id === task.id}
+                        />
+                      ))}
+                    </TabsContent>
                   ))}
-                </TabsContent>
-              ))}
-            </Tabs>
-          </div>
+                </Tabs>
+              </div>
 
           {/* Task Detail Panel */}
           <div className="space-y-6">
@@ -376,8 +407,34 @@ export default function ProducerDashboard() {
                 </Button>
               </CardContent>
             </Card>
-          </div>
-        </div>
+              </div>
+            </div>
+          </TabsContent>
+
+          {/* Assessment Tab */}
+          <TabsContent value="assessment" className="space-y-6">
+            <AssessmentResultsDashboard 
+              assessmentData={assessmentData}
+              currentProjects={tasks.filter((t: Task) => t.status === "in_progress" || t.status === "review")}
+            />
+          </TabsContent>
+
+          {/* Performance Tab */}
+          <TabsContent value="performance" className="space-y-6">
+            <Card>
+              <CardHeader>
+                <CardTitle>Performance Analytics</CardTitle>
+                <CardDescription>Track your productivity and quality metrics</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="text-center text-gray-500 py-8">
+                  <TrendingUp className="w-12 h-12 mx-auto mb-4 text-gray-400" />
+                  <p>Performance analytics coming soon</p>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </div>
     </div>
   );

@@ -12,8 +12,9 @@ import { Badge } from "@/components/ui/badge";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { apiRequest } from "@/lib/queryClient";
-import { Loader2, Star, CheckCircle, AlertCircle, Brain } from "lucide-react";
+import { Loader2, Star, CheckCircle, AlertCircle, Brain, Upload, X } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { AssessmentLoadingOverlay } from "./assessment-loading-overlay";
 
 const skillCategories = [
   { value: "ux_designer", label: "UX Designer", description: "User experience design, research, prototyping" },
@@ -54,6 +55,7 @@ const assessmentSchema = z.object({
   experienceDescription: z.string().min(50, "Please provide at least 50 characters describing your experience"),
   workSamples: z.array(z.string().min(1, "Please enter valid links to your work")).optional(),
   preferredSkillCategories: z.array(z.string()).min(1, "Please select at least one skill area you're interested in"),
+  uploadedWorkSamples: z.array(z.instanceof(File)).max(3, "Maximum 3 files allowed").optional(),
 });
 
 type AssessmentFormData = z.infer<typeof assessmentSchema>;
@@ -81,6 +83,7 @@ interface SkillAssessmentFormProps {
 export function SkillAssessmentForm({ onAssessmentComplete, onSkip }: SkillAssessmentFormProps) {
   const [isAssessing, setIsAssessing] = useState(false);
   const [workSampleInputs, setWorkSampleInputs] = useState<string[]>([""]);
+  const [uploadedFiles, setUploadedFiles] = useState<File[]>([]);
   const { toast } = useToast();
 
   const form = useForm<AssessmentFormData>({
@@ -90,6 +93,7 @@ export function SkillAssessmentForm({ onAssessmentComplete, onSkip }: SkillAsses
       experienceDescription: "",
       workSamples: [],
       preferredSkillCategories: [],
+      uploadedWorkSamples: [],
     },
   });
 
@@ -115,6 +119,28 @@ export function SkillAssessmentForm({ onAssessmentComplete, onSkip }: SkillAsses
     form.setValue("workSamples", validUrls);
   };
 
+  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files || []);
+    if (uploadedFiles.length + files.length > 3) {
+      toast({
+        title: "Too many files",
+        description: "You can upload a maximum of 3 work samples.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    const newFiles = [...uploadedFiles, ...files];
+    setUploadedFiles(newFiles);
+    form.setValue("uploadedWorkSamples", newFiles);
+  };
+
+  const removeFile = (index: number) => {
+    const updated = uploadedFiles.filter((_, i) => i !== index);
+    setUploadedFiles(updated);
+    form.setValue("uploadedWorkSamples", updated);
+  };
+
   const onSubmit = async (data: AssessmentFormData) => {
     try {
       setIsAssessing(true);
@@ -124,7 +150,8 @@ export function SkillAssessmentForm({ onAssessmentComplete, onSkip }: SkillAsses
         experienceDescription: data.experienceDescription,
         creativeSpecialization: data.creativeSpecialization,
         workSamples: data.workSamples?.filter(url => url.trim() !== "") || [],
-        preferredSkillCategories: data.preferredSkillCategories || []
+        preferredSkillCategories: data.preferredSkillCategories || [],
+        uploadedWorkSamples: uploadedFiles
       };
 
       console.log("Submitting assessment with data:", assessmentData);
@@ -178,17 +205,20 @@ export function SkillAssessmentForm({ onAssessmentComplete, onSkip }: SkillAsses
   };
 
   return (
-    <Card className="w-full max-w-2xl mx-auto">
-      <CardHeader className="text-center">
-        <div className="mx-auto w-12 h-12 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center mb-4">
-          <Brain className="w-6 h-6 text-white" />
-        </div>
-        <CardTitle className="text-2xl">AI Skill Assessment</CardTitle>
-        <CardDescription>
-          Let our AI evaluate your skills and recommend the best opportunities for you.
-          This helps us match you with projects that fit your expertise.
-        </CardDescription>
-      </CardHeader>
+    <>
+      <AssessmentLoadingOverlay isVisible={isAssessing} />
+      
+      <Card className="w-full max-w-2xl mx-auto">
+        <CardHeader className="text-center">
+          <div className="mx-auto w-12 h-12 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center mb-4">
+            <Brain className="w-6 h-6 text-white" />
+          </div>
+          <CardTitle className="text-2xl">AI Skill Assessment</CardTitle>
+          <CardDescription>
+            Let our AI evaluate your skills and recommend the best opportunities for you.
+            This helps us match you with projects that fit your expertise.
+          </CardDescription>
+        </CardHeader>
       
       <CardContent className="space-y-6">
         <Form {...form}>
@@ -287,6 +317,55 @@ export function SkillAssessmentForm({ onAssessmentComplete, onSkip }: SkillAsses
               </Button>
             </div>
 
+            {/* File Upload for Work Samples */}
+            <div className="space-y-4">
+              <Label>Upload Work Samples (Max 3 files)</Label>
+              <p className="text-sm text-gray-600">
+                Upload your best work samples directly. Supported formats: PDF, PNG, JPG, JPEG (Max 10MB each)
+              </p>
+              
+              <div className="flex items-center justify-center w-full">
+                <label className="flex flex-col items-center justify-center w-full h-32 border-2 border-gray-300 border-dashed rounded-lg cursor-pointer bg-gray-50 hover:bg-gray-100">
+                  <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                    <Upload className="w-8 h-8 mb-4 text-gray-500" />
+                    <p className="mb-2 text-sm text-gray-500">
+                      <span className="font-semibold">Click to upload</span> or drag and drop
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      PDF, PNG, JPG or JPEG (MAX. 10MB each)
+                    </p>
+                  </div>
+                  <input
+                    type="file"
+                    className="hidden"
+                    accept=".pdf,.png,.jpg,.jpeg"
+                    multiple
+                    onChange={handleFileUpload}
+                    disabled={uploadedFiles.length >= 3}
+                  />
+                </label>
+              </div>
+
+              {/* Display uploaded files */}
+              {uploadedFiles.length > 0 && (
+                <div className="space-y-2">
+                  {uploadedFiles.map((file, index) => (
+                    <div key={index} className="flex items-center justify-between p-2 bg-gray-50 rounded-md">
+                      <span className="text-sm text-gray-700 truncate">{file.name}</span>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => removeFile(index)}
+                      >
+                        <X className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
             {/* Preferred Skill Categories */}
             <FormField
               control={form.control}
@@ -377,6 +456,7 @@ export function SkillAssessmentForm({ onAssessmentComplete, onSkip }: SkillAsses
         </Form>
       </CardContent>
     </Card>
+    </>
   );
 }
 

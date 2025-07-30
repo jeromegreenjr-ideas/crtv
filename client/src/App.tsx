@@ -151,6 +151,12 @@ function Router() {
             <ProducerDashboard />
           </AppLayout>
         </Route>
+        {/* Legacy producer dashboard route */}
+        <Route path="/producer-dashboard">
+          <AppLayout>
+            <ProducerDashboard />
+          </AppLayout>
+        </Route>
         <Route component={NotFound} />
       </Switch>
       
