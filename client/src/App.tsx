@@ -92,38 +92,17 @@ function Router() {
     );
   }
 
-  // Redirect authenticated users to their appropriate dashboard
-  const shouldRedirectToRoleDashboard = () => {
-    const currentPath = window.location.pathname;
-    
-    // Don't redirect if already on a valid page
-    if (currentPath !== "/" && !currentPath.includes("login") && !currentPath.includes("signup")) {
-      return false;
+  // Handle role-based redirects on root path only
+  useEffect(() => {
+    if (user && window.location.pathname === "/") {
+      // Redirect to appropriate dashboard
+      if (user.role === "producer") {
+        window.location.href = "/producer/dashboard";
+      } else if (user.role === "stakeholder") {
+        window.location.href = "/dashboard";
+      }
     }
-    
-    // Redirect based on user role
-    if (user?.role === "producer") {
-      window.location.href = "/producer/dashboard";
-      return true;
-    } else if (user?.role === "stakeholder") {
-      window.location.href = "/dashboard";
-      return true;
-    }
-    
-    return false;
-  };
-
-  // Check if we need to redirect on initial auth
-  if (user && shouldRedirectToRoleDashboard()) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-          <p className="text-gray-600">Redirecting to your dashboard...</p>
-        </div>
-      </div>
-    );
-  }
+  }, [user]);
 
   return (
     <>

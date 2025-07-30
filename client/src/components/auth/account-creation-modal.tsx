@@ -130,9 +130,15 @@ export function AccountCreationModal({
       
       onClose();
       
-      // Force page reload to reset all app state with new auth
+      // Navigate directly to appropriate dashboard based on role
       setTimeout(() => {
-        window.location.reload();
+        if (userData.role === "producer") {
+          window.location.href = "/producer/dashboard";
+        } else if (userData.role === "stakeholder") {
+          window.location.href = "/dashboard";
+        } else {
+          window.location.href = "/";
+        }
       }, 100);
     },
     onError: (error: any) => {

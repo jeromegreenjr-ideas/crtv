@@ -51,12 +51,26 @@ function AuthModal({ isOpen, onClose, mode, onStartOnboarding }: AuthModalProps)
       return await res.json();
     },
     onSuccess: (user) => {
+      // Update auth state immediately
       queryClient.setQueryData(["/api/auth/user"], user);
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+      
       toast({
         title: "Welcome back!",
         description: "You've been successfully logged in.",
       });
       onClose();
+      
+      // Redirect based on role after a short delay to ensure state update
+      setTimeout(() => {
+        if (user.role === "producer") {
+          window.location.href = "/producer/dashboard";
+        } else if (user.role === "stakeholder") {
+          window.location.href = "/dashboard";
+        } else {
+          window.location.href = "/";
+        }
+      }, 100);
     },
     onError: (error: any) => {
       toast({
