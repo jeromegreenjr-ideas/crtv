@@ -66,12 +66,20 @@ export function setupAuthRoutes(app: Express) {
 
       const user = await storage.upsertUser(userData);
 
-      // Set session
+      // Set session and save explicitly
       req.session.userId = user.id;
-
-      // Remove password hash from response
-      const { passwordHash: _, ...userResponse } = user;
-      res.status(201).json(userResponse);
+      
+      // Save session and send response
+      req.session.save((err) => {
+        if (err) {
+          console.error("Session save error:", err);
+          return res.status(500).json({ message: "Session creation failed" });
+        }
+        
+        // Remove password hash from response
+        const { passwordHash: _, ...userResponse } = user;
+        res.status(201).json(userResponse);
+      });
     } catch (error: any) {
       console.error("Registration error:", error);
       res.status(400).json({ message: error.message || "Registration failed" });
@@ -95,12 +103,20 @@ export function setupAuthRoutes(app: Express) {
         return res.status(401).json({ message: "Invalid email or password" });
       }
 
-      // Set session
+      // Set session and save explicitly
       req.session.userId = user.id;
-
-      // Remove password hash from response
-      const { passwordHash: _, ...userResponse } = user;
-      res.json(userResponse);
+      
+      // Save session and send response
+      req.session.save((err) => {
+        if (err) {
+          console.error("Session save error:", err);
+          return res.status(500).json({ message: "Session creation failed" });
+        }
+        
+        // Remove password hash from response
+        const { passwordHash: _, ...userResponse } = user;
+        res.json(userResponse);
+      });
     } catch (error: any) {
       console.error("Login error:", error);
       res.status(400).json({ message: error.message || "Login failed" });

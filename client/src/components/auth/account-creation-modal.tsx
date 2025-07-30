@@ -111,26 +111,33 @@ export function AccountCreationModal({
 
   const registerMutation = useMutation({
     mutationFn: async (data: any) => {
-      return await apiRequest("POST", "/api/auth/register", data);
+      const response = await apiRequest("POST", "/api/auth/register", data);
+      return response.json();
     },
-    onSuccess: () => {
+    onSuccess: (userData) => {
       toast({
         title: "Account Created!",
         description: accountType === "producer" ? 
           "Welcome to CRTV Studio! Your assessment results have been saved." :
           "Welcome to CRTV Studio. Your ideas have been linked to your account.",
       });
+      
+      // Immediately set the user data in the auth query cache
+      queryClient.setQueryData(["/api/auth/user"], userData);
+      
+      // Also invalidate to ensure fresh data
       queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+      
       onClose();
       
-      // Navigate to appropriate dashboard based on account type
+      // Give React time to process the auth state change, then navigate
       setTimeout(() => {
         if (accountType === "producer") {
           window.location.href = "/producer/dashboard";
         } else {
           window.location.href = "/dashboard";
         }
-      }, 1000);
+      }, 100); // Reduced timeout
     },
     onError: (error: any) => {
       toast({
@@ -143,24 +150,31 @@ export function AccountCreationModal({
 
   const loginMutation = useMutation({
     mutationFn: async (data: any) => {
-      return await apiRequest("POST", "/api/auth/login", data);
+      const response = await apiRequest("POST", "/api/auth/login", data);
+      return response.json();
     },
-    onSuccess: () => {
+    onSuccess: (userData) => {
       toast({
         title: "Welcome Back!",
         description: "Successfully logged in.",
       });
+      
+      // Immediately set the user data in the auth query cache
+      queryClient.setQueryData(["/api/auth/user"], userData);
+      
+      // Also invalidate to ensure fresh data
       queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+      
       onClose();
       
-      // Navigate to appropriate dashboard based on account type
+      // Give React time to process the auth state change, then navigate
       setTimeout(() => {
-        if (accountType === "producer") {
+        if (userData.role === "producer") {
           window.location.href = "/producer/dashboard";
         } else {
           window.location.href = "/dashboard";
         }
-      }, 1000);
+      }, 100); // Reduced timeout and use userData.role
     },
     onError: (error: any) => {
       toast({
