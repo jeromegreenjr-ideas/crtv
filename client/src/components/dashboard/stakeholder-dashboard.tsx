@@ -2,6 +2,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/progress";
+import ActivityDashboardWidget from "@/components/dashboard/activity-dashboard-widget";
 import { 
   Lightbulb, 
   TrendingUp, 
@@ -100,19 +101,21 @@ export function StakeholderDashboard({ user }: StakeholderDashboardProps) {
         </Card>
       </div>
 
-      {/* Recent Ideas */}
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <CardTitle>Your Recent Ideas</CardTitle>
-            <Link href="/projects">
-              <Button variant="ghost" size="sm">
-                View All
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </Link>
-          </div>
-        </CardHeader>
+      {/* Recent Ideas & Activity */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle>Your Recent Ideas</CardTitle>
+                <Link href="/projects">
+                  <Button variant="ghost" size="sm">
+                    View All
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                </Link>
+              </div>
+            </CardHeader>
         <CardContent>
           <div className="space-y-4">
             {myIdeas?.slice(0, 5).map((idea: any) => (
@@ -152,7 +155,14 @@ export function StakeholderDashboard({ user }: StakeholderDashboardProps) {
             )}
           </div>
         </CardContent>
-      </Card>
+          </Card>
+        </div>
+
+        {/* Activity Feed Widget */}
+        <div>
+          <ActivityDashboardWidget />
+        </div>
+      </div>
 
       {/* Next Steps */}
       <Card>

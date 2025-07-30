@@ -1376,6 +1376,27 @@ export class DatabaseStorageV2 implements IStorageV2 {
       .returning();
     return result;
   }
+  // Get all idea objectives for search purposes
+  async getIdeaObjectives(): Promise<IdeaObjective[]> {
+    try {
+      const ideas = await db.select().from(ideaObjectivesTable);
+      return ideas;
+    } catch (error) {
+      console.error('Error fetching idea objectives:', error);
+      throw error;
+    }
+  }
+
+  // Get all tasks for search purposes
+  async getTasks(): Promise<Task[]> {
+    try {
+      const tasks = await db.select().from(tasksTable);
+      return tasks;
+    } catch (error) {
+      console.error('Error fetching tasks:', error);
+      throw error;
+    }
+  }
 }
 
 // Export singleton instance

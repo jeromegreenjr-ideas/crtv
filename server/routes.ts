@@ -34,7 +34,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Register sub-routers
   app.use('/', notificationRoutes);
   app.use('/api', userProfileRoutes);
-  // Remove the old auth routes since they're now handled by setupAuthRoutes
+  
+  // Import and register new Phase 2 services
+  const { default: activityFeedRoutes } = await import('./routes/activity-feed');
+  const { default: searchRoutes } = await import('./routes/search');
+  app.use('/', activityFeedRoutes);
+  app.use('/', searchRoutes);
 
   // Debug endpoint to check user role
   app.get('/api/debug/user-role', requireAuth, async (req: any, res) => {
